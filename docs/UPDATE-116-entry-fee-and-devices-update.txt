@@ -1,0 +1,15 @@
+UPDATE 116 - v2.63.0 - Entry fee for contests, and device/install counts on Admin
+
+ENTRY FEE (contests)
+- When a player creates a contest they can set an "Entry fee" (10 to 1000 coins). Every player pays it to join. The winner receives 70% of all entry fees as a reward; the game keeps 30%.
+- Leave the fee empty for a free contest. Sponsored contests are always free.
+- Entry fees are PAUSED by default. Admin > Entry fee has a switch to open or pause at any time. While paused, nobody can create or join a contest with a fee and they see: "This feature is not available currently." Contests already running carry on and pay out as normal.
+- Admin > Entry fee shows: finished contests with a fee, entry fees taken in, paid to winners, kept by the game, waiting lobbies with a fee.
+- Wording everywhere uses "entry fee", "reward" and "contest".
+
+DEVICES AND INSTALLS (Admin > Devices and installs)
+- Players by device: Android, iPhone/iPad, laptops/computers, other, not seen yet. Plus installed counts.
+- PixSabi is a web app, so there is no app store download count. "Installed" = players whose phone said the app was installed, or who opened it from the home screen icon (this catches iPhone).
+- Each player is counted once, under the device they used last. Players appear after they next open the game after this update.
+
+FILES: src/entryfee.js (new), src/devices.js (new), src/routes/devices.js (new), src/routes/challenges.js, src/routes/admin.js, src/routes/auth.js, src/app.js, public/js/app.js, public/js/admin.js, public/css/admin.css, public/sw.js (cache v94), scripts/entryfee-test.js (new), scripts/group-test.js, scripts/racetimer-test.js, package.json (2.63.0).

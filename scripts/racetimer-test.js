@@ -14,6 +14,7 @@ const { db, newUser } = dbm;
 const handlers = {};
 require('../src/routes/challenges')({ route: (method, pattern, handler) => { handlers[`${method} ${pattern}`] = handler; } });
 const R = require('../src/routes/challenges');
+require('../src/entryfee').setOpen(true);
 const user = (name) => { const u = newUser(name, 'x'); db.users[u.id] = u; u.coins = 500; return u; };
 const call = async (key, u, { params = {}, body = {}, query = {} } = {}) => handlers[key]({ user: u, params, body, query, headers: {} });
 async function fails(status, fn) {
@@ -57,7 +58,7 @@ const base = { category: 'Naija', levels: 20, maxPlayers: 4 };
   assert.strictEqual(db.challenges[id].status, 'active', 'not ended while time is left');
   ok('the deadline is start time plus the timer, and the race goes on until then');
 
-  // time runs out: most levels wins the pot
+  // time runs out: most levels wins the reward
   const ch = db.challenges[id];
   ch.players[ada.id].solved = 3; ch.players[bola.id].solved = 1;
   const pot = ch.pot;
@@ -68,12 +69,12 @@ const base = { category: 'Naija', levels: 20, maxPlayers: 4 };
   assert.strictEqual(ch.status, 'finished');
   assert.strictEqual(ch.winner, ada.id);
   assert.strictEqual(ch.timedOut, true);
-  assert.strictEqual(ada.coins, adaCoins + pot, 'the winner gets the pot');
+  assert.strictEqual(ada.coins, adaCoins + require('../src/entryfee').winnerShare(pot), 'the winner receives 70% of the entry fees');
   const fin = await call('GET /api/challenges/:id', bola, { params: { id } });
   assert.strictEqual(fin.winnerName, 'Ada');
   assert.strictEqual(fin.timedOut, true);
   await fails(409, () => call('POST /api/challenges/:id/guess', bola, { params: { id }, body: { id: 'x', answer: 'a' } }));
-  ok('when the timer runs out the player with the most levels wins the pot, and play stops');
+  ok('when the timer runs out the player with the most levels wins the reward, and play stops');
 
   // ending is noticed the moment anybody looks, with no background check
   const id2 = await mk();

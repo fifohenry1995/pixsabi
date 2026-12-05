@@ -1,0 +1,8 @@
+UPDATE 115 - v2.62.1 - Top bar and gold colours now follow the theme
+
+- Fixed: the settings icon, bell, coin and points chips, and many texts and borders were still orange/gold in the futuristic themes.
+- The bell and the points star are now drawn icons (not colour emoji), so they take the theme colour. The coin icon and the + button follow the theme too.
+- The old gold colour used all over the game (headings, chips, prices, borders, glows) now becomes the theme colour in Futuristic, Naija Green and Sunset. Classic keeps its gold.
+- Still colour pictures: the bottom menu icons (puzzle, calendar, swords and so on) are emoji and keep their own colours.
+
+FILES: public/css/style.css (gold glows use a colour variable), public/css/themes.css, public/js/app.js (bell and star icons), public/sw.js (cache v93), package.json (2.62.1).

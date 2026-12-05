@@ -1,19 +1,23 @@
 /* PixSabi themes. style.css is the Classic look. Each theme below changes the colours, and every theme except Classic
    also gets the futuristic skin from the login screen: dark glass panels, glowing outlines, a faint grid, gradient buttons.
+   The old gold colour variables take the theme colour too, so every gold text, border and icon follows the theme (Classic keeps gold).
    --ac is the glow colour, --ac-hi its light version, --ac-rgb the same colour as numbers (for glows). */
 html[data-theme="neon"] {
   --ac: #5ee7ff; --ac-hi: #9fefff; --ac-rgb: 94, 231, 255; --ac2: #8a54ff; --bar: rgba(10, 2, 32, 0.9); --panel: rgba(10, 2, 32, 0.72);
   --night: #0a0220; --night-2: #1d0b45; --muted: #b8cbe0;
+  --gold-rgb: 94, 231, 255; --gold: #5ee7ff; --gold-hi: #9fefff; --gold-deep: #2a8aa0;
 }
 html[data-theme="naija"] {
   --ac: #2fcf8e; --ac-hi: #8ff0c5; --ac-rgb: 47, 207, 142; --ac2: #f5c542; --bar: rgba(3, 18, 11, 0.9); --panel: rgba(3, 24, 14, 0.74);
   --night: #03120b; --night-2: #08301c; --violet: #0f7a52; --violet-hi: #2fcf8e; --violet-deep: #0a4a32;
   --lav: #bfeedd; --lav-soft: rgba(191, 238, 221, 0.32); --muted: #9fcfb8; --card: rgba(8, 48, 28, 0.72); --glow: 0 0 22px rgba(47, 207, 142, 0.5);
+  --gold-rgb: 47, 207, 142; --gold: #2fcf8e; --gold-hi: #8ff0c5; --gold-deep: #1a8a5e;
 }
 html[data-theme="sunset"] {
   --ac: #ff9f43; --ac-hi: #ffd08a; --ac-rgb: 255, 159, 67; --ac2: #ff6aa8; --bar: rgba(26, 7, 22, 0.9); --panel: rgba(34, 8, 28, 0.74);
   --night: #1a0716; --night-2: #3a0f2e; --violet: #c0489d; --violet-hi: #ff6aa8; --violet-deep: #7a2a66;
   --lav: #ffd0e6; --lav-soft: rgba(255, 208, 230, 0.32); --muted: #e6a9c9; --card: rgba(80, 20, 60, 0.72); --glow: 0 0 22px rgba(255, 106, 168, 0.5);
+  --gold-rgb: 255, 159, 67; --gold: #ff9f43; --gold-hi: #ffd08a; --gold-deep: #b8641c;
 }
 
 /* ----- the futuristic skin (all themes except Classic) ----- */
@@ -84,6 +88,15 @@ html:not([data-theme="classic"]) .gp-bar i, html:not([data-theme="classic"]) .gp
 html:not([data-theme="classic"]) .gp-play { background: linear-gradient(90deg, var(--ac), var(--ac2)); color: #060616; box-shadow: 0 0 20px rgba(var(--ac-rgb), 0.5); }
 html:not([data-theme="classic"]) .world-tabs { border: 1px solid rgba(var(--ac-rgb), 0.45); }
 html:not([data-theme="classic"]) .world-tab[aria-selected="true"] { background: linear-gradient(90deg, var(--ac), var(--ac2)); color: #060616; }
+
+/* top bar chips (settings, alerts, coins, points) and every other chip */
+.chip svg { flex: none; }
+html:not([data-theme="classic"]) .chip { border: 1px solid rgba(var(--ac-rgb), 0.6); color: var(--ac-hi); background: rgba(var(--ac-rgb), 0.1); box-shadow: 0 0 12px rgba(var(--ac-rgb), 0.2); font-family: var(--sans); }
+html:not([data-theme="classic"]) .chip.buy .plus { background: linear-gradient(135deg, var(--ac), var(--ac2)); color: #060616; box-shadow: 0 0 8px rgba(var(--ac-rgb), 0.6); }
+html:not([data-theme="classic"]) .coin-ico circle:first-child { fill: var(--ac); }
+html:not([data-theme="classic"]) .coin-ico circle:last-child { stroke: rgba(6, 6, 22, 0.55); }
+html:not([data-theme="classic"]) .pack-coins { color: var(--ac-hi); }
+html:not([data-theme="classic"]) .pack[aria-pressed="true"] { border-color: var(--ac); background: rgba(var(--ac-rgb), 0.14); box-shadow: 0 0 14px rgba(var(--ac-rgb), 0.4); }
 
 /* ----- theme picker in Settings ----- */
 .th-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }

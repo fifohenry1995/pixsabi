@@ -7,9 +7,9 @@
 // finish ALL the levels wins and the race ends right there. A skipped level costs points
 // and comes back at the end of your list, so you cannot "finish" by skipping everything.
 //
-// STAKES (optional): the creator sets one coin stake that every player pays when they join.
-// The coins are held in the race's pot. The winner takes the whole pot (or, if the host chose it in a race of 9+ players, the top 3 share it 60/25/15). If the host cancels, a
-// player leaves the lobby, or nobody starts the race within 24 hours, stakes are refunded.
+// ENTRY FEE (optional, the owner can pause it on the Admin page): the creator sets one coin fee that every player pays when they join.
+// The coins are held in the race's pot. The winner takes 70% of the pot and the game keeps 30%. If the host cancels, a
+// player leaves the lobby, or nobody starts the race within 24 hours, the fees are refunded.
 // Once the race has started there are no refunds.
 //
 // OLDER challenges (made before races existed, 5 puzzles each) keep working the old way:
@@ -26,6 +26,7 @@ const WS = require('../wordsearch');
 const WS_CATEGORY = 'Word Search';
 const SL = require('../slide');
 const Premium = require('../premium');
+const EntryFee = require('../entryfee');
 const SL_CATEGORY = 'Slide Puzzle';
 const SL_MIN = 3;            // a sliding puzzle race needs at least this many levels
 const WS_POINTS = 20;        // points per word found in a word search race
@@ -33,7 +34,7 @@ const WS_POINTS = 20;        // points per word found in a word search race
 const ROUNDS = 5;            // old-style challenges
 const MIN_LEVELS = 20;       // races
 const DEFAULT_LEVELS = 20;
-const MAX_STAKE = 1000;      // coins per player
+const MAX_STAKE = EntryFee.MAX_FEE;      // coins per player (the entry fee)
 const STALE_MS = 24 * 3600 * 1000; // an unstarted staked race is refunded after this long
 const LOBBY_MS = 48 * 3600 * 1000;      // an unstarted free race lobby is closed after this long
 const KEEP_DAYS = Math.max(1, Number(process.env.RACE_KEEP_DAYS) || 5); // finished / cancelled races are deleted this many days after they end
@@ -42,7 +43,6 @@ const ABANDON_MS = 3 * 24 * 3600 * 1000; // a started race is ended this long af
 const WS_MIN = 3;
 const MAX_PLAYERS = 20;
 const SPLIT_MIN_PLAYERS = 9;   // the host may share the pot between the top 3 in races that allow more than 8 players
-const SPLIT_SHARES = { 1: [100], 2: [70, 30], 3: [60, 25, 15] };
 const OPEN_LIMIT = 10;
 const SPONSOR_MAX = 200;   // a sponsored race can take many more players than a friends' race
 const SKIP_PENALTY = 10; // points taken off for skipping a puzzle
@@ -82,8 +82,9 @@ const potOf = (ch) => ch.pot || 0;
 function takeStake(ch, u, player) {
   const stake = stakeOf(ch);
   if (!stake) return;
-  if (Verify.pending(u)) throw new HttpError(403, 'Confirm your email first (open the link we sent you) to play staked races.');
-  if (u.coins < stake) throw new HttpError(402, `You need ${stake} coins to join this race. You have ${u.coins}.`);
+  if (!EntryFee.isOpen()) throw new HttpError(403, EntryFee.NOT_AVAILABLE);
+  if (Verify.pending(u)) throw new HttpError(403, 'Confirm your email first (open the link we sent you) to join races with an entry fee.');
+  if (u.coins < stake) throw new HttpError(402, `The entry fee is ${stake} coins. You have ${u.coins}.`);
   u.coins -= stake;
   ch.pot = potOf(ch) + stake;
   player.staked = stake;
@@ -115,7 +116,7 @@ function sweepStale() {
     const staked = stakeOf(ch) > 0;
     if (!staked && (ch.createdAt || 0) > now - LOBBY_MS) continue;
     cancelRace(ch);
-    for (const id of Object.keys(ch.players)) notify(id, { kind: 'finish', title: 'Race closed', body: staked ? 'Nobody started the race in time, so your stake was refunded.' : 'Nobody started the race in time, so it was closed.', url: `#/c/${ch.id}` });
+    for (const id of Object.keys(ch.players)) notify(id, { kind: 'finish', title: 'Race closed', body: staked ? 'Nobody started the race in time, so your entry fee was refunded.' : 'Nobody started the race in time, so it was closed.', url: `#/c/${ch.id}` });
     if (staked) refunded++; else closedLobbies++;
   }
   for (const ch of q.activeRaces()) {
@@ -137,7 +138,7 @@ function sweepStale() {
   }
 }
 // A race nobody finished in 3 days: the player who cleared the most levels wins the pot.
-// If the top spot is shared, or nobody cleared a level, everyone gets their stake back.
+// If the top spot is shared, or nobody cleared a level, everyone gets their entry fee back.
 const TIME_CHOICES = [5, 10, 15, 20, 30, 45, 60, 120, 180, 360, 720, 1440]; // minutes the host may choose for the race timer
 const deadlineOf = (ch) => (isRace(ch) && ch.startedAt && ch.timeLimitMin ? ch.startedAt + ch.timeLimitMin * 60000 : 0);
 // The host's race timer: when it runs out the race ends. Most levels cleared wins (ties are settled by points; a full tie refunds everybody).
@@ -161,7 +162,7 @@ function endAbandonedRace(ch, why) {
   if (clearWinner) { finishRace(ch, ids[0], why || true); return; }
   cancelRace(ch);
   ch.timedOut = true;
-  for (const id of ids) notify(id, { kind: 'finish', title: 'Race timed out', body: why === 'timer' ? 'The race timer ran out and there was no clear leader' + (stakeOf(ch) ? ', so stakes were refunded.' : '.') : 'Nobody finished in 3 days and there was no clear leader, so stakes were refunded.', url: `#/c/${ch.id}` });
+  for (const id of ids) notify(id, { kind: 'finish', title: 'Race timed out', body: why === 'timer' ? 'The race timer ran out and there was no clear leader' + (stakeOf(ch) ? ', so entry fees were refunded.' : '.') : 'Nobody finished in 3 days and there was no clear leader, so entry fees were refunded.', url: `#/c/${ch.id}` });
 }
 
 // Sliding puzzle race: a random pick of the pictures, earliest levels (the admin's order) first.
@@ -266,35 +267,11 @@ function resultFor(ch, uid) {
   return topIds.length > 1 ? 'draw' : 'won';
 }
 
-// Who gets what from the pot. Winner takes all, unless the host chose the top-3 split:
-// the winner plus the players who had cleared the most levels when the race ended (ties share a place's money).
-// With fewer than 3 players who cleared a level the split is 70/30 or all to the winner. Any leftover coin goes to first place.
+// The winner's reward is 70% of the entry fees; the game keeps the rest (any odd coin stays with the game).
 function prizesFor(ch, winnerId) {
   const pot = potOf(ch);
   if (!pot) return {};
-  if (ch.split !== 'top3') return { [winnerId]: pot };
-  const others = Object.keys(ch.players).filter((id) => id !== winnerId && solvedOf(ch.players[id]) > 0)
-    .sort((a, b) => solvedOf(ch.players[b]) - solvedOf(ch.players[a]) || ch.players[b].score - ch.players[a].score);
-  const elig = [winnerId, ...others];
-  const k = Math.min(3, elig.length);
-  const amounts = SPLIT_SHARES[k].map((pct) => Math.floor(pot * pct / 100));
-  amounts[0] += pot - amounts.reduce((a, b) => a + b, 0);
-  const key = (id) => `${solvedOf(ch.players[id])}/${ch.players[id].score}`;
-  const out = {};
-  out[winnerId] = amounts[0];
-  for (let i = 1; i < elig.length;) {
-    let j = i;
-    while (j + 1 < elig.length && key(elig[j + 1]) === key(elig[i])) j++;       // elig[i..j] share a place
-    let pool = 0;
-    for (let place = i; place <= j && place < k; place++) pool += amounts[place];
-    if (pool > 0) {
-      const each = Math.floor(pool / (j - i + 1));
-      for (let m = i; m <= j; m++) out[elig[m]] = each;
-      out[elig[i]] += pool - each * (j - i + 1);
-    }
-    i = j + 1;
-  }
-  return out;
+  return { [winnerId]: EntryFee.winnerShare(pot) };   // the winner takes 70%, the game keeps the rest
 }
 
 // Tells the public chat who won (only the winner is named; the other players are never shown).
@@ -317,6 +294,7 @@ function finishRace(ch, winnerId, timedOut) {
   ch.endedAt = Date.now();
   ch.payout = potOf(ch);
   ch.prizes = prizesFor(ch, winnerId);
+  if (ch.payout) { const won = ch.prizes[winnerId] || 0; ch.kept = ch.payout - won; EntryFee.recordFinished(ch.payout, won); }
   for (const [id, coins] of Object.entries(ch.prizes)) if (db.users[id]) db.users[id].coins += coins;
   ch.pot = 0;
   for (const id of Object.keys(ch.players)) {
@@ -332,12 +310,12 @@ function finishRace(ch, winnerId, timedOut) {
   }
   announceResult(ch, winnerId);
   const wName = db.users[winnerId] ? db.users[winnerId].username : 'Someone';
-  if (timedOut && ch.players[winnerId]) notify(winnerId, { kind: 'finish', title: 'You won the race', body: `Time ran out and you had cleared the most levels.` + (ch.payout ? ` You took ${ch.prizes[winnerId] || 0} coins.` : ''), url: `#/c/${ch.id}` });
+  if (timedOut && ch.players[winnerId]) notify(winnerId, { kind: 'finish', title: 'You won the race', body: `Time ran out and you had cleared the most levels.` + (ch.payout ? ` You received a reward of ${ch.prizes[winnerId] || 0} coins.` : ''), url: `#/c/${ch.id}` });
   for (const id of Object.keys(ch.players)) {
     if (id === winnerId) continue;
     const mine = ch.prizes[id] || 0;
-    const tail = ch.split === 'top3' && ch.payout ? (mine ? ` You won ${mine} coins from the pot.` : ` The pot was shared between the top players.`) : (ch.payout ? ` They took ${ch.payout} coins.` : '');
-    notify(id, { kind: 'finish', from: winnerId, title: mine ? `${wName} won, and you won ${mine} coins` : `${wName} won the race`, body: (timedOut === 'timer' ? `The race timer ran out and ${wName} had cleared the most levels.` : timedOut ? `Time ran out after 3 days and ${wName} had cleared the most levels.` : `${wName} cleared every level first.`) + tail, url: `#/c/${ch.id}` });
+    const tail = ch.payout ? ` The winner received a reward of ${ch.prizes[winnerId] || 0} coins.` : '';
+    notify(id, { kind: 'finish', from: winnerId, title: `${wName} won the race`, body: (timedOut === 'timer' ? `The race timer ran out and ${wName} had cleared the most levels.` : timedOut ? `Time ran out after 3 days and ${wName} had cleared the most levels.` : `${wName} cleared every level first.`) + tail, url: `#/c/${ch.id}` });
   }
 }
 
@@ -457,8 +435,8 @@ function stateView(ch, u) {
     sponsor: sponsorView(ch, u),
     stake: stakeOf(ch),
     pot: finished ? (ch.payout || 0) : potOf(ch),
-    youStaked: me.staked || (finished && stakeOf(ch) ? stakeOf(ch) : 0),
-    split: ch.split || null,
+    youPaid: me.staked || (finished && stakeOf(ch) ? stakeOf(ch) : 0),
+    split: null, winnerPercent: EntryFee.WINNER_PERCENT,
     prize: finished ? ((ch.prizes && ch.prizes[u.id]) || 0) : 0,
     prizes: finished && ch.prizes ? Object.entries(ch.prizes).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]).map(([id, c]) => ({ username: db.users[id] ? db.users[id].username : id, coins: c })) : [],
     canCancel: race && ch.createdBy === u.id && !ch.startedAt && ch.status === 'waiting',
@@ -542,7 +520,7 @@ function summary(ch, u) {
     oppScore: finished && opp ? opp.score : null,
     myPlace,
     myPrize: finished && ch.prizes ? (ch.prizes[u.id] || 0) : 0,
-    split: ch.split || null,
+    split: null, winnerPercent: EntryFee.WINNER_PERCENT,
     createdAt: ch.createdAt,
   };
 }
@@ -720,8 +698,14 @@ module.exports = ({ route }) => {
       if (most < MIN_LEVELS) throw new HttpError(400, `${category} does not have enough puzzles for a race yet (${most} of ${MIN_LEVELS}). Try the other category.`);
       if (levels > most) throw new HttpError(400, `${category} only has ${most} puzzles for now, so ${most} is the most you can race.`);
     }
-    // Staking has been removed (no coins are paid in or won in races). Any stake or split an old client sends is ignored.
-    const stake = 0;
+    // Entry fee (optional). The owner can pause it on the Admin page.
+    const rawFee = ctx.body.stake != null ? ctx.body.stake : ctx.body.entryFee;
+    const stake = sponsor || rawFee == null || rawFee === '' ? 0 : Number(rawFee);   // a sponsored race is always free to join
+    if (!Number.isInteger(stake) || stake < 0) throw new HttpError(400, 'The entry fee must be a whole number of coins, or 0 for a free race.');
+    if (stake > 0) {
+      if (!EntryFee.isOpen()) throw new HttpError(403, EntryFee.NOT_AVAILABLE);
+      if (stake < EntryFee.MIN_FEE || stake > EntryFee.MAX_FEE) throw new HttpError(400, `The entry fee must be between ${EntryFee.MIN_FEE} and ${EntryFee.MAX_FEE} coins.`);
+    }
     const rawSplit = 'winner';
     const rawTime = ctx.body.timeLimit == null || ctx.body.timeLimit === '' ? 0 : Number(ctx.body.timeLimit);
     if (rawTime !== 0 && !TIME_CHOICES.includes(rawTime)) throw new HttpError(400, 'Choose a race timer from the list, or no timer.');
@@ -753,7 +737,7 @@ module.exports = ({ route }) => {
     save();
     if (invited) {
       notify(invited, { kind: 'challenge', from: u.id, title: `${u.username} challenged you`,
-        body: `${levels}-level race` + (category ? ` · ${category}` : '') + (stake ? ` · ${stake} coin stake` : ''), url: `#/join/${ch.id}` });
+        body: `${levels}-level race` + (category ? ` · ${category}` : '') + (stake ? ` · ${stake} coin entry fee` : ''), url: `#/join/${ch.id}` });
     }
     return { id: ch.id, coins: u.coins };
   }, { auth: true });
@@ -792,7 +776,7 @@ module.exports = ({ route }) => {
     return { ok: true };
   }, { auth: true });
 
-  // Host cancels a race that has not started: everybody gets their stake back.
+  // Host cancels a race that has not started: everybody gets their entry fee back.
   route('POST', '/api/challenges/:id/cancel', (ctx) => {
     const { ch } = getMine(ctx);
     if (!isRace(ch)) throw new HttpError(400, 'Only races can be cancelled.');
@@ -803,7 +787,7 @@ module.exports = ({ route }) => {
     return { ok: true };
   }, { auth: true });
 
-  // A player (not the host) walks out of the lobby before the start and gets their stake back.
+  // A player (not the host) walks out of the lobby before the start and gets their entry fee back.
   route('POST', '/api/challenges/:id/leave', (ctx) => {
     const { ch } = getMine(ctx);
     if (!isRace(ch)) throw new HttpError(400, 'Only races have a lobby to leave.');
@@ -910,7 +894,7 @@ module.exports = ({ route }) => {
     return {
       id: ch.id, race: isRace(ch), rounds: roundsOf(ch), stake: stakeOf(ch), pot: potOf(ch),
       category: ch.category || null, game: gameOf(ch), inCategory: inCategory(ch),
-      host: db.users[ch.createdBy]?.username || ch.createdBy, playerCount: ch.sponsor ? Math.max(0, countOf(ch) - 1) : countOf(ch), maxPlayers: ch.sponsor ? Math.max(2, maxOf(ch) - 1) : maxOf(ch), split: ch.split || null, timeLimitMin: ch.timeLimitMin || 0,
+      host: db.users[ch.createdBy]?.username || ch.createdBy, playerCount: ch.sponsor ? Math.max(0, countOf(ch) - 1) : countOf(ch), maxPlayers: ch.sponsor ? Math.max(2, maxOf(ch) - 1) : maxOf(ch), split: null, winnerPercent: EntryFee.WINNER_PERCENT, timeLimitMin: ch.timeLimitMin || 0,
       alreadyIn: !!ch.players[ctx.user.id], status: ch.status, started: isStarted(ch),
       coins: ctx.user.coins, sponsor: sponsorView(ch, ctx.user),
     };
@@ -951,7 +935,7 @@ module.exports = ({ route }) => {
     return {
       id: ch.id, participant: false, status: ch.status, started: isStarted(ch), finished, cancelled: ch.status === 'cancelled',
       game: gameOf(ch), rounds: roundsOf(ch), category: ch.category || null, inCategory: inCategory(ch),
-      stake: stakeOf(ch), pot: finished ? (ch.payout || 0) : potOf(ch), split: ch.split || null,
+      stake: stakeOf(ch), pot: finished ? (ch.payout || 0) : potOf(ch), split: null, winnerPercent: EntryFee.WINNER_PERCENT,
       host: db.users[ch.createdBy]?.username || ch.createdBy, playerCount: countOf(ch), maxPlayers: maxOf(ch),
       winnerName: finished && ch.players[ch.winner] ? ch.players[ch.winner].username : null,
       watching: watchCount(ch.id), players,

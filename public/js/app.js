@@ -44,6 +44,15 @@
     return S('svg', { viewBox: '0 0 16 16', width: String(size), height: String(size), 'aria-hidden': 'true', class: 'coin-ico' },
       S('circle', { cx: 8, cy: 8, r: 7, fill: '#f5b82e' }), S('circle', { cx: 8, cy: 8, r: 4.5, fill: 'none', stroke: '#b9801a', 'stroke-width': 1.5 }));
   }
+  // Drawn icons for the top bar, so they take the theme colour (colour emoji cannot)
+  function bellIcon(size) {
+    return S('svg', { viewBox: '0 0 24 24', width: String(size), height: String(size), 'aria-hidden': 'true', class: 'chip-ico', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+      S('path', { d: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z' }), S('path', { d: 'M10 20a2.2 2.2 0 0 0 4 0' }));
+  }
+  function starIcon(size) {
+    return S('svg', { viewBox: '0 0 24 24', width: String(size), height: String(size), 'aria-hidden': 'true', class: 'chip-ico', fill: 'currentColor' },
+      S('path', { d: 'M12 2.8l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17.2 6.3 20.3l1.1-6.3L2.8 9.5l6.4-.9z' }));
+  }
   function chestIcon(size) {
     return S('svg', { viewBox: '0 0 64 64', width: String(size), height: String(size), 'aria-hidden': 'true', class: 'chest-ico' },
       S('rect', { x: '8', y: '28', width: '48', height: '28', rx: '6', fill: '#b9801a' }),
@@ -351,9 +360,9 @@
       h('a', { class: 'logo', href: '#/' }, h('span', { class: 'orn', 'aria-hidden': 'true' }, '✦'), 'PIXSABI'),
       h('div', { class: 'chips' },
         h('a', { class: 'chip gear', href: '#/settings', title: 'Settings', 'aria-label': 'Settings' }, gearIcon(18)),
-        h('a', { class: 'chip bell', href: '#/alerts', title: 'Alerts', 'aria-label': 'Alerts' }, '🔔', (() => { const b = h('span', { class: 'badge-n' }); alerts.badges.push(b); return b; })()),
+        h('a', { class: 'chip bell', href: '#/alerts', title: 'Alerts', 'aria-label': 'Alerts' }, bellIcon(18), (() => { const b = h('span', { class: 'badge-n' }); alerts.badges.push(b); return b; })()),
         h('button', { class: 'chip buy', type: 'button', title: 'Buy coins', 'aria-label': 'Buy coins', onclick: () => buyCoins() }, coinIcon(16), chips.coins, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+')),
-        h('span', { class: 'chip', title: 'Points' }, '⭐', chips.points)));
+        h('span', { class: 'chip', title: 'Points' }, starIcon(16), chips.points)));
     const liveBar = h('div', { class: 'livebar', 'aria-live': 'off', title: 'Registered players' });
     liveEls = liveEls.filter((e) => e.isConnected); // forget the strips of pages that are gone
     liveEls.push(liveBar);
@@ -1816,14 +1825,14 @@
     return inCat != null && rounds && inCat < rounds ? `${category} (${inCat} of ${rounds} levels, the rest mixed)` : category;
   }
   const raceTitle = (game, n) => (game === 'wordsearch' ? `${n} word search race` : game === 'slide' ? `${n} sliding puzzle race` : `${n}-level race`);
-  function shareLink(code, group, levels, stake, category, split) {
+  function shareLink(code, group, levels, stake, category) {
     const url = `${location.origin}/#/join/${code}`;
     const n = levels || 20;
     const cat = category ? ` Category: ${category}.` : '';
-    const bet = stake ? ` Stake: ${stake} coins each, ${split ? 'top 3 share the pot' : 'winner takes the pot'}.` : '';
+    const feeText = stake ? ` Entry fee: ${stake} coins. The fastest solver wins the reward.` : '';
     const text = group
-      ? `Join my PixSabi group race! Look, think, answer: ${n} levels. First to finish all ${n} wins.${cat}${bet} Use code ${code} or open: ${url}`
-      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${bet} Use code ${code} or open: ${url}`;
+      ? `Join my PixSabi group race! Look, think, answer: ${n} levels. First to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}`
+      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}`;
     return { url, text, wa: `https://wa.me/?text=${encodeURIComponent(text)}` };
   }
   function watchShare(code, rounds, stake) {
@@ -1844,11 +1853,11 @@
   }
 
   function raceLabel(c) {
-    const lv = `${c.rounds} levels, ${c.category || 'Mix'}${c.stake ? `, ${c.stake} coin stake` : ''}`;
+    const lv = `${c.rounds} levels, ${c.category || 'Mix'}${c.stake ? `, ${c.stake} coin entry fee` : ''}`;
     if (c.status === 'cancelled') return { text: `Race, ${lv}`, badge: [c.stake ? 'Cancelled, refunded' : 'Cancelled', ''] };
     if (c.status === 'finished') {
       const base = c.group ? `Group of ${c.playerCount}, ${lv}` : `vs ${c.opponent}, ${lv}`;
-      if (c.result === 'won') return { text: base, badge: [c.stake ? 'You won the pot' : 'You won', 'win'] };
+      if (c.result === 'won') return { text: base, badge: ['You won', 'win'] };
       if (c.myPrize) return { text: `${base}: you cleared ${c.mySolved}`, badge: [`${ordinal(c.myPlace)}, won ${c.myPrize} coins`, 'win'] };
       return { text: `${base}: you cleared ${c.mySolved}`, badge: [c.group ? `${ordinal(c.myPlace)} place` : 'You lost', 'lose'] };
     }
@@ -1964,6 +1973,14 @@
       const timerHint = h('div', { class: 'muted' }, 'The timer starts when you press Start. When it runs out the race ends, and the player who cleared the most levels wins (a tie is settled by points).');
       timer.addEventListener('change', () => { timerHint.hidden = timer.value === '0'; });
       timerHint.hidden = true;
+      const feeOpen = !!(me && me.entryFeeOpen);
+      const fee = h('input', { type: 'number', id: 'fee', inputmode: 'numeric', min: '0', max: '1000', step: '1', placeholder: '0', value: '' });
+      const feeHint = h('div', { class: 'muted' }, 'Leave empty for a free contest. Otherwise every player pays this entry fee (10 to 1000 coins) and the winner receives 70% of the entry fees as a reward.');
+      const feeNote = h('div', { class: 'error', role: 'status' });
+      fee.addEventListener('input', () => {
+        feeNote.textContent = '';
+        if (!feeOpen && Number(fee.value) > 0) { feeNote.textContent = 'This feature is not available currently.'; fee.value = ''; }
+      });
       const err = h('div', { class: 'error', role: 'alert' });
       const create = h('button', { class: 'btn block', type: 'submit' }, 'Create race');
       const form = h('form', { class: 'card', novalidate: true },
@@ -1973,12 +1990,13 @@
         h('div', { class: 'field' }, levelsLabel, levels, levelChips),
         h('div', { class: 'field' }, h('label', { for: 'size' }, 'How many players?'), size, sizeHint),
         h('div', { class: 'field' }, h('label', { for: 'timer' }, 'Race timer (optional)'), timer, timerHint),
+        h('div', { class: 'field' }, h('label', { for: 'fee' }, 'Entry fee in coins (optional)'), fee, feeHint, feeNote),
         oppField,
         err, h('div', { class: 'field' }, create));
       form.addEventListener('submit', async (e) => {
         e.preventDefault(); err.textContent = ''; create.disabled = true;
         try {
-          const r = await api('/challenges', { method: 'POST', body: { opponent: opp.value, category: cat.value, maxPlayers: Number(size.value), levels: Number(levels.value), timeLimit: Number(timer.value) } });
+          const r = await api('/challenges', { method: 'POST', body: { opponent: opp.value, category: cat.value, maxPlayers: Number(size.value), levels: Number(levels.value), timeLimit: Number(timer.value), stake: Number(fee.value) || 0 } });
           setStats({ coins: r.coins });
           go('/c/' + r.id);
         } catch (ex) { err.textContent = ex.message; if (ex.status === 402) buyCoins(); }
@@ -2027,7 +2045,7 @@
     try {
       const pv = await api('/challenge-preview/' + encodeURIComponent(String(code || '').toUpperCase()));
       // Old-style challenges, ones you are already in, and ones that cannot be joined: straight through.
-      // Every race asks first, so you can see the category, levels and stake before you commit.
+      // Every race asks first, so you can see the category, levels and entry fee before you commit.
       // A race that is already running or over cannot be joined: send latecomers to the watch page, so they see the live progress or the final positions.
       if (pv.race && !pv.alreadyIn && (pv.status === 'finished' || pv.status === 'cancelled' || pv.started)) return go('/watch/' + pv.id);
       if (!pv.race || pv.alreadyIn || pv.status === 'finished' || pv.status === 'cancelled' || pv.started) {
@@ -2051,12 +2069,13 @@
           h('div', {}, h('span', {}, 'Levels'), h('b', {}, String(pv.rounds))),
           pv.timeLimitMin ? h('div', {}, h('span', {}, 'Timer'), h('b', {}, timerWords(pv.timeLimitMin))) : null,
           h('div', {}, h('span', {}, 'Players'), h('b', {}, `${pv.playerCount} of ${pv.maxPlayers} joined`)),
-          h('div', {}, h('span', {}, 'Prize'), h('b', {}, pv.stake ? `${pv.stake} coins each` : 'Bragging rights'))),
-        h('p', { class: 'muted' }, 'First to finish all the levels wins.' + (pv.stake ? ` ${pv.split ? 'The top 3 share the pot: 60% to the winner, 25% and 15% to the next two players who cleared the most levels' : 'The winner takes the whole pot'}${pv.pot ? ` (${pv.pot} coins so far)` : ''}. You get your coins back if the race is cancelled or you leave before it starts.` : '')),
+          h('div', {}, h('span', {}, 'Entry fee'), h('b', {}, pv.stake ? `${pv.stake} coins` : 'Free')),
+          pv.stake ? h('div', {}, h('span', {}, 'Winner reward'), h('b', {}, `${pv.winnerPercent || 70}% of the entry fees`)) : null),
+        h('p', { class: 'muted' }, 'A puzzle contest: the player who solves all the levels first wins.' + (pv.stake ? ` The winner receives ${pv.winnerPercent || 70}% of the entry fees as a reward. You get your entry fee back if the contest is cancelled or you leave before it starts.` : '')),
         pv.stake ? h('p', { class: 'muted' }, `You have ${pv.coins} coins.`) : null,
         err,
         enough
-          ? joinBtn(pv.stake ? `Join and stake ${pv.stake} coins` : 'Join race')
+          ? joinBtn(pv.stake ? `Join for ${pv.stake} coins entry fee` : 'Join race')
           : h('button', { class: 'btn block', type: 'button', onclick: () => buyCoins() }, `You need ${pv.stake - pv.coins} more coins. Buy coins`),
         h('a', { class: 'btn alt block', href: '#/challenges' }, 'No thanks')));
     } catch (e) { fail(e); }
@@ -2101,14 +2120,14 @@
   // Waiting room for a race: see who has joined, then the host starts everybody together.
   function renderLobby(main, s) {
     main.classList.add('stack');
-    const share = shareLink(s.id, s.group, s.rounds, s.stake, s.category, s.split);
+    const share = shareLink(s.id, s.group, s.rounds, s.stake, s.category);
     const card = h('div', { class: 'card center stack' },
       h('h2', {}, raceTitle(s.game, s.rounds)),
       sponsorBlock(s.sponsor, s.id),
       h('p', { class: 'cat-line' }, '🏷️ Category: ', h('b', {}, categoryText(s.category, s.inCategory, s.rounds))),
       s.timeLimitMin ? h('p', { class: 'cat-line' }, '⏱ Timer: ', h('b', {}, timerWords(s.timeLimitMin)), h('div', { class: 'muted' }, 'Starts when the host presses Start. When it runs out, whoever cleared the most levels wins.')) : null,
-      s.stake ? h('div', { class: 'code-box' }, `${s.stake} coins each, pot ${s.pot}`) : null,
-      s.stake ? h('p', { class: 'muted' }, (s.split ? 'The top 3 share the pot: 60% to the winner, 25% and 15% to the next two players who cleared the most levels. ' : 'The winner takes the whole pot. ') + 'Stakes are refunded if the race is cancelled or not started within 24 hours. A started race ends after 3 days: most levels cleared wins the pot (a tie refunds everyone).') : null,
+      s.stake ? h('div', { class: 'code-box' }, `Entry fee: ${s.stake} coins`) : null,
+      s.stake ? h('p', { class: 'muted' }, `The winner receives ${s.winnerPercent || 70}% of the entry fees as a reward. Entry fees are refunded if the contest is cancelled or not started within 24 hours. A started contest ends after 3 days: the player who cleared the most levels wins (a tie refunds everyone).`) : null,
       h('p', { class: 'muted' }, (s.game === 'wordsearch' ? 'Everybody gets the same word searches. First to find every word in all of them wins. ' : s.game === 'slide' ? 'Everybody gets the same pictures with the same shuffle. First to rebuild all of them wins. ' : 'First to finish all the levels wins. ') + 'Everybody starts at the same time, and the race ends the moment someone finishes.'));
     const list = h('ul', { class: 'list' });
     const fill = (players) => {
@@ -2140,14 +2159,14 @@
     }
     if (s.canCancel) {
       card.append(h('button', { class: 'btn alt block', type: 'button', onclick: async () => {
-        if (!window.confirm(s.stake ? 'Cancel this race? Everyone gets their stake back.' : 'Cancel this race?')) return;
+        if (!window.confirm(s.stake ? 'Cancel this race? Everyone gets their entry fee back.' : 'Cancel this race?')) return;
         try { await api(`/challenges/${s.id}/cancel`, { method: 'POST' }); await refreshMe(); go('/challenges'); }
         catch (e) { NS.toast(e.message, true); }
       } }, s.stake ? 'Cancel race and refund' : 'Cancel race'));
     }
     if (s.canLeave) {
       card.append(h('button', { class: 'btn alt block', type: 'button', onclick: async () => {
-        if (!window.confirm(s.stake ? 'Leave this race? You get your stake back.' : 'Leave this race?')) return;
+        if (!window.confirm(s.stake ? 'Leave this race? You get your entry fee back.' : 'Leave this race?')) return;
         try { await api(`/challenges/${s.id}/leave`, { method: 'POST' }); await refreshMe(); go('/challenges'); }
         catch (e) { NS.toast(e.message, true); }
       } }, s.stake ? 'Leave and get my coins back' : 'Leave race'));
@@ -2189,7 +2208,7 @@
         h('h2', {}, raceTitle(w.game, w.rounds)),
         h('p', { class: 'cat-line' }, '🏷️ Category: ', h('b', {}, categoryText(w.category, w.inCategory, w.rounds))),
         h('h3', {}, status),
-        w.stake ? h('p', { class: 'muted' }, `${w.stake} coins each, pot ${w.pot}${w.split ? ', top 3 share it' : ''}`) : null,
+        w.stake ? h('p', { class: 'muted' }, `Entry fee: ${w.stake} coins`) : null,
         watchingText(w.watching) ? h('p', { class: 'muted' }, watchingText(w.watching)) : null,
         h('h3', {}, `${w.playerCount} racing`), list,
         h('p', { class: 'muted' }, 'You are watching. You can only see how far everyone has got.'),
@@ -2226,16 +2245,16 @@
         main.classList.add('stack');
         return main.append(h('div', { class: 'card center stack' },
           h('h2', {}, s.timedOut ? 'Time ran out' : 'This race was cancelled'),
-          h('p', {}, s.timedOut ? 'Nobody was clearly ahead when the timer ended' + (s.stake ? ', so everyone got their stake back.' : '.') : s.stake ? 'Everyone got their stake back.' : 'Nobody played.'),
+          h('p', {}, s.timedOut ? 'Nobody was clearly ahead when the timer ended' + (s.stake ? ', so everyone got their entry fee back.' : '.') : s.stake ? 'Everyone got their entry fee back.' : 'Nobody played.'),
           h('a', { class: 'btn', href: '#/challenges' }, 'Back to challenges')));
       }
       if (s.race && !s.started) return renderLobby(main, s);
       if (s.me.done) return renderChallengeResults(main, s);
 
       let sub;
-      if (s.game === 'slide') sub = `Live sliding puzzle race${s.stake ? `, pot ${s.pot} coins` : ''}. Same pictures and same shuffle for everybody, no hints and no skipping. First to rebuild them all wins.`;
-      else if (s.game === 'wordsearch') sub = `Live word search race${s.stake ? `, pot ${s.pot} coins` : ''}. Same word searches for everybody, no hints and no skipping. First to finish them all wins.`;
-      else if (s.race) sub = `Live race${s.stake ? `, pot ${s.pot} coins` : ''}. Skipped levels come back at the end. First to clear all levels wins.`;
+      if (s.game === 'slide') sub = `Live sliding puzzle race${s.stake ? `, entry fee ${s.stake} coins` : ''}. Same pictures and same shuffle for everybody, no hints and no skipping. First to rebuild them all wins.`;
+      else if (s.game === 'wordsearch') sub = `Live word search race${s.stake ? `, entry fee ${s.stake} coins` : ''}. Same word searches for everybody, no hints and no skipping. First to finish them all wins.`;
+      else if (s.race) sub = `Live race${s.stake ? `, entry fee ${s.stake} coins` : ''}. Skipped levels come back at the end. First to clear all levels wins.`;
       else if (s.group) sub = `${s.playerCount} of ${s.maxPlayers} joined. Scores show when you finish.`;
       else if (s.opponent) sub = 'Scores show when you finish.';
       else sub = 'Your friend has not joined yet. You can start now.';
@@ -2359,10 +2378,10 @@
     } else if (s.sponsor && finished && s.winner === 'me' && s.sponsor.prizeStatus === 'none') card.append(h('p', { class: 'sponsor-win' }, 'Your win could not be approved for the sponsor prize.'));
     if (s.race) {
       card.append(h('p', {}, s.winner === 'me'
-        ? `You cleared all ${s.rounds} levels first.${s.prize ? ` You won ${s.split ? 'the biggest share of the pot' : 'the pot'}: ${s.prize} coins (${s.prize - s.youStaked >= 0 ? '+' : ''}${s.prize - s.youStaked} coins).` : ''}`
+        ? `You cleared all ${s.rounds} levels first.${s.prize ? ` You received the winner reward: ${s.prize} coins.` : ''}`
         : s.prize
-          ? `You cleared ${s.me.solved} of ${s.rounds} levels and came ${ordinal(s.place)}. You won ${s.prize} coins from the pot (${s.prize - s.youStaked >= 0 ? '+' : ''}${s.prize - s.youStaked} coins).`
-          : `You cleared ${s.me.solved} of ${s.rounds} levels.${s.youStaked ? ` You lost your ${s.youStaked}-coin stake.` : ''}`));
+          ? `You cleared ${s.me.solved} of ${s.rounds} levels and came ${ordinal(s.place)}. You received ${s.prize} coins.`
+          : `You cleared ${s.me.solved} of ${s.rounds} levels.${s.youPaid ? ` Your ${s.youPaid}-coin entry fee went into the contest.` : ''}`));
     } else if (!s.group && s.opponent) {
       card.append(h('div', { class: 'versus' },
         h('div', {}, h('b', {}, String(s.me.score)), 'You'),
@@ -2371,7 +2390,6 @@
     } else {
       card.append(h('p', {}, `You scored ${s.me.score}.`));
     }
-    if (s.race && finished && s.split && s.prizes.length) card.append(h('p', { class: 'muted' }, 'Prizes: ' + s.prizes.map((p) => `${p.username} ${p.coins} coins`).join(', ')));
     main.append(card);
 
     // Group standings: final ranking when finished, live progress before that.
@@ -2437,8 +2455,18 @@
       } }, 'Rematch') : null));
   }
 
+  // Tells the game once per visit what kind of device this is and whether it was opened from the home screen (for the owner's counts).
+  function reportDevice(installed) {
+    try {
+      if (!installed && sessionStorage.getItem('ns_dev') === '1') return;
+      sessionStorage.setItem('ns_dev', '1');
+    } catch { /* storage blocked: report anyway */ }
+    const standalone = (() => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch { return false; } })();
+    api('/device', { method: 'POST', body: { standalone, installed: !!installed, touch: (navigator.maxTouchPoints || 0) > 1 } }).catch(() => {});
+  }
+  window.addEventListener('appinstalled', () => reportDevice(true));
   async function refreshMe() {
-    try { const r = await api('/me'); me = r.user; setStats(me); } catch { /* ignore */ }
+    try { const r = await api('/me'); me = r.user; setStats(me); reportDevice(false); } catch { /* ignore */ }
   }
 
 

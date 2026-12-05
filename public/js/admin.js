@@ -439,6 +439,45 @@
       h('label', { class: 'adm-check', for: 'prem-open' }, sw, ' Premium is open to players'), swNote,
       h('div', { class: 'adm-tools' }, who, days, go), out);
   }
+  // ---------- entry fee for races ----------
+  function entryFeeSection() {
+    const sw = h('input', { type: 'checkbox', id: 'fee-open' });
+    const note = h('p', { class: 'adm-hint' }, 'Loading...');
+    const stats = h('div', { class: 'adm-hint' });
+    const paint = (r) => {
+      sw.checked = r.open;
+      note.textContent = r.open
+        ? `Entry fees are OPEN. Hosts can set an entry fee (${r.min} to ${r.max} coins) when they create a race, and the winner receives ${r.percent}% of the entry fees. The game keeps the other ${100 - r.percent}%.`
+        : `Entry fees are PAUSED. Nobody can create or join a race with an entry fee, and players who try see: "${r.message}" Races already running carry on and pay out as normal.`;
+      const t = r.totals;
+      stats.textContent = `Finished races with an entry fee: ${t.races}. Entry fees taken in: ${t.fees} coins. Paid to winners: ${t.paid} coins. Kept by the game: ${t.kept} coins. Waiting lobbies with a fee right now: ${r.waiting}.`;
+    };
+    const load = () => api('/admin/entryfee').then(paint).catch(() => {});
+    load();
+    sw.addEventListener('change', async () => {
+      try { const r = await api('/admin/entryfee/settings', { method: 'PUT', body: { open: sw.checked } }); await load(); toast(r.open ? 'Entry fees are open' : 'Entry fees are paused'); }
+      catch (e) { toast(e.message, true); sw.checked = !sw.checked; }
+    });
+    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Entry fee for races'),
+      h('label', { class: 'adm-check', for: 'fee-open' }, sw, ' Entry fees are open to players'), note, stats);
+  }
+  // ---------- devices and installs ----------
+  function devicesSection() {
+    const box = h('div', { class: 'adm-hint' }, 'Loading...');
+    const row = (label, a, b) => h('tr', {}, h('th', { scope: 'row' }, label), h('td', { class: 'num' }, String(a)), h('td', { class: 'num' }, String(b)));
+    api('/admin/devices').then((r) => {
+      const order = [['android', r.labels.android], ['ios', r.labels.ios], ['laptop', r.labels.laptop], ['other', r.labels.other]];
+      const body = order.map(([k, label]) => row(label, r.players[k], r.installed[k]));
+      if (r.players.unknown) body.push(row('Not seen since this update', r.players.unknown, r.installed.unknown));
+      body.push(h('tr', { class: 'adm-total' }, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'num' }, String(r.all)), h('td', { class: 'num' }, String(r.installedTotal))));
+      box.textContent = '';
+      box.append(
+        h('p', {}, h('b', {}, `${r.installedTotal} installed app${r.installedTotal === 1 ? '' : 's'}`), ` out of ${r.all} player${r.all === 1 ? '' : 's'}.`),
+        h('table', { class: 'adm-table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Device'), h('th', {}, 'Players'), h('th', {}, 'Installed'))), h('tbody', {}, body)),
+        h('p', {}, 'PixSabi is a web app, so there is no app store download count. "Installed" counts players whose phone said the app was installed, or who opened it from the home screen icon (this catches iPhone too). Each player is counted once, under the device they used last. Players are added to these counts the next time they open the game after this update.'));
+    }).catch(() => { box.textContent = 'Could not load the device counts.'; });
+    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Devices and installs'), box);
+  }
   // ---------- quiz section ----------
   function quizSection() {
     const sw = h('input', { type: 'checkbox', id: 'quiz-open' });
@@ -1325,6 +1364,8 @@
       fold('announce', announceSection()),
       fold('sponsor', sponsorSection()),
       fold('premium', premiumSection()),
+      fold('entryfee', entryFeeSection()),
+      fold('devices', devicesSection()),
       fold('quiz', quizSection()),
       fold('wordsearch', wordSearchSection()),
       fold('watermark', watermarkSection()),

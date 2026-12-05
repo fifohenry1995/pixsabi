@@ -243,10 +243,12 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   assert.strictEqual(g.points, pg, 'a negative score never lowers overall points');
   ok('points are added at the end of a race and never go down');
 
-  // ---- staking is gone: the server ignores any stake an old app sends ----
-  { const x = user('Nostake'); const before = x.coins; const id = (await call('POST /api/challenges', x, { body: { levels: 20, stake: 50, split: 'top3', maxPlayers: 12 } })).id;
-    assert.strictEqual(x.coins, before, 'no coins are taken'); assert.strictEqual((await state(x, id)).stake, 0); assert.ok(!db.challenges[id].pot);
-    ok('stakes are ignored: no coins are taken when creating a race'); }
+  // ---- entry fee is paused by default: a fee is refused with a clear message and nothing is taken ----
+  { const x = user('Nofee'); const before = x.coins;
+    try { await call('POST /api/challenges', x, { body: { levels: 20, stake: 50, maxPlayers: 12 } }); assert.fail('should be refused'); } catch (e) { assert.strictEqual(e.status, 403); assert.ok(e.message.includes('not available currently')); }
+    assert.strictEqual(x.coins, before, 'no coins are taken');
+    ok('an entry fee is refused while the feature is paused: no coins are taken'); }
+  require('../src/entryfee').setOpen(true);   // from here on the owner has opened the entry fee
   // ---- coin stakes (races that were created before staking was removed) ----
   const rich = user('Rich'), mid = user('Mid'), poor = user('Poor'), late = user('Late');
   poor.coins = 5;
@@ -285,15 +287,15 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   await fails(409, () => call('POST /api/challenges/:id/leave', mid, { params: { id: sg } }));
   await play(mid, sg, { count: 5 });
   await play(rich, sg);
-  assert.strictEqual(rich.coins, c0.rich - 50 + 100, 'the winner takes the whole pot');
+  assert.strictEqual(rich.coins, c0.rich - 50 + 70, 'the winner receives 70% of the entry fees');
   assert.strictEqual(mid.coins, c0.mid - 50, 'the loser keeps no refund once the race has started');
   const sEnd = await state(rich, sg);
   assert.strictEqual(sEnd.pot, 100);
-  assert.strictEqual(sEnd.youStaked, 50);
-  assert.strictEqual((await state(mid, sg)).youStaked, 50);
+  assert.strictEqual(sEnd.youPaid, 50);
+  assert.strictEqual((await state(mid, sg)).youPaid, 50);
   const totalNow = rich.coins + mid.coins;
-  assert.strictEqual(totalNow, c0.rich + c0.mid, 'no coins appear or vanish');
-  ok('winner takes the whole pot, nothing is refunded after the start, no coins are created or lost');
+  assert.strictEqual(totalNow, c0.rich + c0.mid - 30, 'the game keeps 30 of the 100 coins, nothing else appears or vanishes');
+  ok('winner receives 70%, the game keeps 30%, nothing is refunded after the start');
 
   // host cancels: everybody is refunded, only once
   const cx = await create(rich, { levels: 20, stake: 20 });
@@ -340,10 +342,10 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   require('../src/routes/challenges').sweepStale();
   assert.strictEqual(db.challenges[t1].status, 'finished');
   assert.strictEqual(db.challenges[t1].winner, mid.id);
-  assert.strictEqual(mid.coins, mc + 80, 'the leader wins the whole pot');
+  assert.strictEqual(mid.coins, mc + 56, 'the leader receives 70% of the 80 coins');
   assert.strictEqual(rich.coins, rc);
   require('../src/routes/challenges').sweepStale();
-  assert.strictEqual(mid.coins, mc + 80, 'paid only once');
+  assert.strictEqual(mid.coins, mc + 56, 'paid only once');
   // 3+ days, tied on levels and score: everyone refunded
   const t2 = await startedRace(25);
   age(t2, 4);
@@ -399,51 +401,21 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   await fails(400, () => create(host, { levels: 20, maxPlayers: 21 }));
   const free20 = await create(host, { levels: 20, maxPlayers: 20 });
   assert.strictEqual((await state(host, free20)).maxPlayers, 20, 'free races take up to 20 players');
-  const bigWinner = await create(host, { levels: 20, maxPlayers: 20, stake: 10 });
-  assert.strictEqual((await state(host, bigWinner)).split, null, 'winner takes all is the default');
-  const hostBefore = host.coins;
   const crew = crowd(11, 1000);
-  const mkSplit = async (stake, solved) => {
-    const h = crowd(1, 1000)[0];
-    const id = await create(h, { levels: 20, maxPlayers: 12, stake, split: 'top3' });
-    assert.strictEqual((await call('GET /api/challenges/:id', h, { params: { id } })).split, 'top3');
-    for (const u of crew) await join(u, id);
-    assert.strictEqual(countOf(id), 12);
-    await start(h, id);
-    const all = [h, ...crew];
-    solved.forEach((n, i) => { db.challenges[id].players[all[i].id].solved = n; });
-    const before = all.map((u) => u.coins);
-    db.challenges[id].startedAt = Date.now() - 4 * 24 * 3600 * 1000; dbm.flush();
-    require('../src/routes/challenges').sweepStale();
-    assert.strictEqual(db.challenges[id].status, 'finished');
-    const got = all.map((u, i) => u.coins - before[i]);
-    assert.strictEqual(got.reduce((a, b) => a + b, 0), stake * 12, 'every coin of the pot is paid out');
-    return { got, id, h, all };
-  };
-  let r1 = await mkSplit(100, [10, 7, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepStrictEqual(r1.got.slice(0, 5), [720, 300, 180, 0, 0], 'top 3 share 60/25/15');
-  const view1 = await state(r1.all[1], r1.id);
-  assert.strictEqual(view1.place, 2); assert.strictEqual((await state(r1.all[0], r1.id)).winner, 'me', 'the leader of a timed-out race is shown as the winner');
-  assert.strictEqual(view1.prize, 300); assert.deepStrictEqual(view1.prizes.map((p) => p.coins), [720, 300, 180]);
-  r1 = await mkSplit(100, [10, 7, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepStrictEqual(r1.got.slice(0, 4), [720, 240, 240, 0], 'a tie for 2nd shares the 2nd and 3rd place money');
-  r1 = await mkSplit(100, [10, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.deepStrictEqual(r1.got.slice(0, 3), [840, 360, 0], 'only two players cleared a level: 70/30');
-  r1 = await mkSplit(100, [10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.strictEqual(r1.got[0], 1200, 'nobody else cleared a level: the winner takes it all');
-  r1 = await mkSplit(33, [9, 6, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0]);
-  assert.strictEqual(r1.got[0] >= 237 && r1.got[0] <= 240, true, 'odd pots: leftover coins go to first place');
-  // winner-takes-all in a 12-player staked race (the host did not choose the split)
+  // the winner of a 12-player race with an entry fee receives 70% of the entry fees, the game keeps 30%
   const hw = crowd(1, 1000)[0];
   const idw = await create(hw, { levels: 20, maxPlayers: 12, stake: 50 });
   for (const u of crew) await join(u, idw);
+  assert.strictEqual(countOf(idw), 12);
   await start(hw, idw);
   db.challenges[idw].players[crew[2].id].solved = 8; db.challenges[idw].players[crew[3].id].solved = 4;
-  const cb = crew[2].coins;
+  const cb = crew[2].coins, others = crew.filter((u, i) => i !== 2).map((u) => u.coins);
   db.challenges[idw].startedAt = Date.now() - 4 * 24 * 3600 * 1000; dbm.flush();
   require('../src/routes/challenges').sweepStale();
-  assert.strictEqual(crew[2].coins, cb + 600, 'without the split the leader takes the whole pot');
-  ok('up to 20 players, also with stakes; the host can share the pot between the top 3 (ties and small pots handled)');
+  assert.strictEqual(crew[2].coins, cb + 420, 'the leader receives 70% of the 600 coins');
+  assert.deepStrictEqual(crew.filter((u, i) => i !== 2).map((u) => u.coins), others, 'nobody else is paid');
+  assert.strictEqual(db.challenges[idw].kept, 180);
+  ok('up to 20 players, also with an entry fee; the winner receives 70% and the game keeps 30%');
 
   // ---- finished races are announced in the public chat ----
   { const rows = dbm.chat.since(0, 5000).filter((r) => r.user_id === 'sabi-results');

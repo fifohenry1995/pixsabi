@@ -389,6 +389,7 @@ require('./routes/announce')({ route });
 require('./routes/invites')({ route });
 require('./routes/quiz')({ route });
 require('./routes/social')({ route });
+require('./routes/devices')({ route });
 require('./points').migrate(); // one time: category points for existing players
 require('./weekly').start();   // weekly leaderboard prizes
 require('./accountDelete').start();   // removes accounts whose 3-day deletion wait is over

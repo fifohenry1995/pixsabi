@@ -1646,3 +1646,19 @@ UPDATE 114 - v2.62.0 - Futuristic look for the whole game, with themes players c
 - Nothing about puzzles, races, coins or accounts changed. The theme is a look only.
 
 FILES: public/css/themes.css (new), public/js/theme.js (new), public/index.html, public/js/app.js (Settings picker), public/sw.js (cache v92), scripts/theme-test.js (new), package.json (2.62.0).
+
+UPDATE 115 - v2.62.1 - Top bar and gold colours now follow the theme
+
+- Fixed: the settings icon, bell, coin and points chips, and many texts and borders were still orange/gold in the futuristic themes.
+- The bell and the points star are now drawn icons (not colour emoji), so they take the theme colour. The coin icon and the + button follow the theme too.
+- The old gold colour used all over the game (headings, chips, prices, borders, glows) now becomes the theme colour in Futuristic, Naija Green and Sunset. Classic keeps its gold.
+- Still colour pictures: the bottom menu icons (puzzle, calendar, swords and so on) are emoji and keep their own colours.
+
+FILES: public/css/style.css (gold glows use a colour variable), public/css/themes.css, public/js/app.js (bell and star icons), public/sw.js (cache v93), package.json (2.62.1).
+
+UPDATE 116 - v2.63.0 - Entry fee for contests, and device/install counts on Admin
+
+- Contest entry fee (10-1000 coins); winner gets 70%, game keeps 30%. Paused by default; admin switch; paused message "This feature is not available currently."
+- Admin: players by device (Android, iPhone/iPad, computers, other) and installed counts.
+
+FILES: see docs/UPDATE-116-entry-fee-and-devices-update.txt (cache v94, package.json 2.63.0).

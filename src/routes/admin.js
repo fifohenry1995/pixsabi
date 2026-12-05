@@ -8,6 +8,7 @@ const { db, q, save, resetReq, orders } = require('../db');
 const Recovery = require('../recovery');
 const AccountDel = require('../accountDelete');
 const Premium = require('../premium');
+const EntryFee = require('../entryfee');
 const { allLevelsOf } = require('./solo');
 const { HttpError } = require('../util');
 const P = require('../puzzles');
@@ -685,6 +686,19 @@ module.exports = ({ route }) => {
     save();
     console.log(`[admin] ${ctx.user.username} deleted ${gone.a} (${wipe.length ? 'picture file deleted' : 'picture file left in content/images'})`);
     return { ok: true, total: P.puzzles.length, fileDeleted: wipe.length > 0 };
+  }, { auth: true });
+
+  // Entry fee for races: pause or open it at any time. Paused (the default): nobody can create or join a race with a fee.
+  route('GET', '/api/admin/entryfee', (ctx) => {
+    needAdmin(ctx);
+    const waiting = Object.values(db.challenges).filter((c) => c.race && c.status === 'waiting' && (c.stake || 0) > 0).length;
+    return { open: EntryFee.isOpen(), percent: EntryFee.WINNER_PERCENT, min: EntryFee.MIN_FEE, max: EntryFee.MAX_FEE, totals: EntryFee.totals(), waiting, message: EntryFee.NOT_AVAILABLE };
+  }, { auth: true });
+  route('PUT', '/api/admin/entryfee/settings', (ctx) => {
+    needAdmin(ctx);
+    EntryFee.setOpen(ctx.body.open === true);
+    console.log(`[admin] ${ctx.user.username} ${EntryFee.isOpen() ? 'opened' : 'paused'} the race entry fee`);
+    return { open: EntryFee.isOpen() };
   }, { auth: true });
 
   // Open or lock Premium for everybody (locked by default). Locked: no buying, fun facts free for all.
