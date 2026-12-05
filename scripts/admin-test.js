@@ -178,7 +178,7 @@ const img = (name) => path.join(tmp, 'images', name);
   await ada.call('PUT', '/api/admin/ads/1', { image: JPEG, link: '' }, 404);
   await ada.call('DELETE', '/api/admin/ads/1', {}, 404);
   await boss.call('PUT', '/api/admin/ads/1', { link: '' }, 400);                                                   // first time needs a picture
-  await boss.call('PUT', '/api/admin/ads/7', { image: JPEG }, 404);                                                // only slots 1 to 6
+  await boss.call('PUT', '/api/admin/ads/9', { image: JPEG }, 404);                                                // only slots 1 to 8
   await boss.call('PUT', '/api/admin/ads/1', { image: JPEG, link: 'javascript:alert(1)' }, 400);                  // unsafe link refused
   await boss.call('PUT', '/api/admin/ads/1', { image: 'data:image/png;base64,AAAA', link: '' }, 400);
   const a1 = await boss.call('PUT', '/api/admin/ads/1', { image: JPEG, link: 'https://example.com/shop', alt: 'Shop' });
@@ -200,6 +200,14 @@ const img = (name) => path.join(tmp, 'images', name);
   assert.strictEqual((await fetch(base + '/ad/6')).status, 200, 'right-side pictures are served too');
   const sides = (await anon.call('GET', '/api/ads')).ads.map((a) => `${a.slot}:${a.side}`);
   assert.deepStrictEqual(sides, ['1:left', '2:left', '6:right']);
+  await boss.call('PUT', '/api/admin/ads/7', { image: JPEG, link: '' });                                           // tall banners on the outer edges
+  await boss.call('PUT', '/api/admin/ads/8', { image: JPEG, link: '' });
+  const tall = (await anon.call('GET', '/api/ads')).ads.filter((a) => a.banner).map((a) => `${a.slot}:${a.side}`);
+  assert.deepStrictEqual(tall, ['7:left', '8:right'], 'slot 7 is the far-left banner, 8 the far-right one');
+  assert.strictEqual((await fetch(base + '/ad/8')).status, 200);
+  await boss.call('PUT', '/api/admin/ads/9', { image: JPEG, link: '' }, 404);
+  await boss.call('DELETE', '/api/admin/ads/7', {});
+  await boss.call('DELETE', '/api/admin/ads/8', {});
   await boss.call('DELETE', '/api/admin/ads/6', {});
   await boss.call('DELETE', '/api/admin/ads/1', {});
   assert.deepStrictEqual((await anon.call('GET', '/api/ads')).ads.map((a) => a.slot), [2]);
@@ -229,6 +237,12 @@ const img = (name) => path.join(tmp, 'images', name);
   await ada.call('GET', '/api/admin/popups', null, 404);
   await ada.call('POST', '/api/admin/popups', { file: PNG }, 404);
   await ada.call('PUT', '/api/admin/popups/settings', { enabled: true, every: 5, closeAfter: 3 }, 404);
+  await boss.call('PUT', '/api/admin/popups/settings', { enabled: true, every: 5, closeAfter: 3, mode: 'timer', everyMinutes: 0 }, 400);
+  const tm = await boss.call('PUT', '/api/admin/popups/settings', { enabled: true, every: 5, closeAfter: 3, mode: 'timer', everyMinutes: 7 });
+  assert.strictEqual(tm.settings.mode, 'timer'); assert.strictEqual(tm.settings.everyMinutes, 7);
+  const back = await boss.call('PUT', '/api/admin/popups/settings', { enabled: true, every: 5, closeAfter: 3 });
+  assert.strictEqual(back.settings.mode, 'levels'); assert.strictEqual(back.settings.everyMinutes, 7, 'the minutes are remembered');
+  await boss.call('PUT', '/api/admin/popups/settings', { enabled: true, every: 10, closeAfter: 4, mode: 'levels', everyMinutes: 5 });
   await boss.call('POST', '/api/admin/popups', { file: 'data:text/html;base64,PGI+aGk8L2I+' }, 400);                  // not an allowed type
   await boss.call('POST', '/api/admin/popups', { file: fake('image/png', 'this is not a png at all') }, 400);          // wrong bytes for the type
   await boss.call('POST', '/api/admin/popups', { file: fake('video/mp4', 'nothing', 100) }, 400);                      // too small / not mp4

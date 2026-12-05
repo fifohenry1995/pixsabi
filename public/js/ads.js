@@ -51,7 +51,7 @@ window.NS_resultsAdEl = function () {
   var left = document.getElementById('ads');
   var right = document.getElementById('ads-right');
   if (!left || !right) return;
-  function fill(box, ads) {
+  function fill(box, ads, noCount) {
     box.textContent = '';
     ads.forEach(function (a) {
       if (a.adsense) { box.append(window.NS_adsenseUnit(a.adsense, 'ad adsense')); return; }
@@ -83,6 +83,40 @@ window.NS_resultsAdEl = function () {
     box.style.setProperty('--n', String(Math.max(1, ads.length))); // pictures get bigger when fewer are shown
     box.classList.toggle('has', ads.length > 0);
   }
+  // Tall banners (slots 7 and 8) sit in the free space further out on very wide screens. They are hidden when they would not fit.
+  function fillBanners(list) {
+    ['left', 'right'].forEach(function (side) {
+      var old = document.getElementById('ad-banner-' + side);
+      if (old) old.remove();
+      var a = list.filter(function (x) { return x.side === side; })[0];
+      if (!a) return;
+      var box = document.createElement('aside');
+      box.id = 'ad-banner-' + side; box.className = 'ad-banner ' + side; box.setAttribute('aria-label', 'Advert');
+      fill(box, [a]);
+      box.classList.remove('has');
+      document.body.append(box);
+    });
+    fitBanners();
+  }
+  // show a banner only when there is clear room for it beside the square adverts
+  function fitBanners() {
+    ['left', 'right'].forEach(function (side) {
+      var box = document.getElementById('ad-banner-' + side);
+      if (!box) return;
+      var sq = document.getElementById(side === 'left' ? 'ads' : 'ads-right');
+      var bw = box.offsetWidth || 220;
+      var room, sqw = 0;
+      if (window.innerWidth < 1100) room = 0;
+      else {
+        var game = Math.min(600, window.innerWidth);
+        sqw = (sq && sq.classList.contains('has')) ? sq.offsetWidth + 24 : 0;
+        room = (window.innerWidth - game) / 2 - 24 - sqw - 12;
+      }
+      box.classList.toggle('on', room >= 150);
+      if (room >= 150) { box.style.setProperty('--bw', Math.min(room, 260) + 'px'); box.style.setProperty('--off', sqw + 'px'); }
+    });
+  }
+  window.addEventListener('resize', fitBanners);
   // Phones and tablets: one Google ad in a fixed header at the top (the side panels only fit on laptops).
   function fillMobile(g) {
     var box = document.getElementById('ads-mobile');
@@ -97,8 +131,10 @@ window.NS_resultsAdEl = function () {
       window.NS_resultsAd = (data && data.results) || null;
       var ads = (data && data.ads) || [];
       fillMobile(data && data.mobile);
-      fill(left, ads.filter(function (a) { return a.side !== 'right'; }));
-      fill(right, ads.filter(function (a) { return a.side === 'right'; }));
+      var squares = ads.filter(function (a) { return !a.banner; });
+      fill(left, squares.filter(function (a) { return a.side !== 'right'; }));
+      fill(right, squares.filter(function (a) { return a.side === 'right'; }));
+      fillBanners(ads.filter(function (a) { return a.banner; }));
     })
     .catch(function () { /* no adverts is fine */ });
 })();

@@ -41,3 +41,18 @@ a.ad:hover { border-color: var(--gold); }
 /* Banner on the finished race results page: clear space above and below, never beside a button */
 .results-ad { margin: 22px auto; max-width: 600px; }
 .results-ad .ad.adsense { min-height: 0; max-height: 300px; border: 0; box-shadow: none; background: none; text-align: center; }
+
+/* Tall banners (slots 7 and 8): the free space further out than the square adverts, very wide screens only.
+   ads.js switches one on (class "on") only when it really fits, so it never overlaps the square adverts or the game. */
+.ad-banner { display: none; }
+@media (min-width: 1100px) {
+  .ad-banner.on {
+    --bw: 240px; --off: 0px;
+    display: block; position: fixed; top: 80px; z-index: 2;
+    width: var(--bw); max-height: calc(100vh - 110px);
+  }
+  .ad-banner .ad { aspect-ratio: 2 / 5; max-height: calc(100vh - 110px); width: 100%; }
+  .ad-banner .ad.adsense { aspect-ratio: auto; min-height: 250px; }
+  .ad-banner.left.on  { left: calc(50% - 300px - 24px - var(--off) - var(--bw)); }
+  .ad-banner.right.on { right: calc(50% - 300px - 24px - var(--off) - var(--bw)); }
+}

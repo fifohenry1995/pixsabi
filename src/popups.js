@@ -19,7 +19,8 @@ const TYPES = {
 };
 const MIME_BY_EXT = Object.fromEntries(Object.entries(TYPES).map(([mime, t]) => [t.ext, mime]));
 
-const DEFAULTS = { enabled: true, every: 10, closeAfter: 4 };
+// mode 'levels': after every Nth level. mode 'timer': at the next level change once `everyMinutes` minutes have passed since the last advert.
+const DEFAULTS = { enabled: true, every: 10, closeAfter: 4, mode: 'levels', everyMinutes: 5 };
 
 function read() {
   let m = {};
@@ -45,10 +46,10 @@ const find = (id) => read().items.find((i) => i.id === id) || null;
 function publicView() {
   const { settings, items } = read();
   const active = items.filter((i) => i.active && hasFile(i));
-  if (!settings.enabled || !active.length) return { enabled: false, every: settings.every, closeAfter: settings.closeAfter, items: [] };
+  if (!settings.enabled || !active.length) return { enabled: false, every: settings.every, closeAfter: settings.closeAfter, mode: settings.mode, everyMinutes: settings.everyMinutes, items: [] };
   const adOf = (i) => (i.kind === 'adsense' ? { adsense: Adsense.cleanAd(i.adsense) } : {});
   return {
-    enabled: true, every: settings.every, closeAfter: settings.closeAfter,
+    enabled: true, every: settings.every, closeAfter: settings.closeAfter, mode: settings.mode, everyMinutes: settings.everyMinutes,
     items: active.map((i) => ({ id: i.id, kind: i.kind, url: i.kind === 'adsense' ? '' : urlOf(i), link: i.link || '', title: i.title || '', ...adOf(i) })),
   };
 }

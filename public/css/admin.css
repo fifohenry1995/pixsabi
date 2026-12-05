@@ -87,3 +87,5 @@
 .adm-table th, .adm-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); text-align: left; font-size: 0.9rem; }
 .adm-table td.num { text-align: right; font-weight: 700; }
 .adm-table tr.adm-total th, .adm-table tr.adm-total td { border-top: 2px solid rgba(255, 255, 255, 0.35); font-weight: 800; }
+
+.adm-ad-prev.tall { aspect-ratio: 2 / 5; max-width: 140px; }

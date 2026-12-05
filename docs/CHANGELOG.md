@@ -1662,3 +1662,10 @@ UPDATE 116 - v2.63.0 - Entry fee for contests, and device/install counts on Admi
 - Admin: players by device (Android, iPhone/iPad, computers, other) and installed counts.
 
 FILES: see docs/UPDATE-116-entry-fee-and-devices-update.txt (cache v94, package.json 2.63.0).
+
+UPDATE 117 - v2.64.0 - Tall banner adverts (far left and far right) and a timer for pop-up adverts
+
+- Admin > Adverts: two tall banner slots (240x600) on the outer edges, shown only on wide screens with room.
+- Admin > Pop-up adverts: choose "after N levels" or "every N minutes" (1-120).
+
+FILES: see docs/UPDATE-117-tall-banners-and-popup-timer-update.txt (cache v95, package.json 2.64.0).

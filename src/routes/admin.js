@@ -65,7 +65,7 @@ function readFields(body) {
 function readAdImage(dataUrl) {
   if (dataUrl == null || dataUrl === '') return null;
   const m = /^data:image\/gif;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
-  if (!m) return { buf: readImage(dataUrl, 600_000), gif: false };
+  if (!m) return { buf: readImage(dataUrl, 700_000), gif: false };
   const buf = Buffer.from(m[1], 'base64');
   if (buf.length > 1_500_000) throw new HttpError(413, 'That GIF is too big. Keep it under 1.5 MB.');
   if (buf.length < 20 || !/^GIF8[79]a/.test(buf.toString('latin1', 0, 6))) throw new HttpError(400, 'That file is not a real GIF.');
@@ -157,7 +157,7 @@ module.exports = ({ route }) => {
     Backup.restartSoon(ctx.res);
   }, { auth: true, raw: true });
 
-  // ---------- advertisements (six picture slots: three on the left, three on the right) ----------
+  // ---------- advertisements (eight slots: three squares and one tall banner on each side) ----------
   // Public: the game asks for these when the page opens (even before login).
   route('GET', '/api/ads', () => ({ ads: Ads.list().map(({ advertiser, gif, ...rest }) => rest), mobile: Adsense.mobileAd(), results: Adsense.resultsAd() }));
   route('GET', '/api/admin/adsense', (ctx) => { needAdmin(ctx); return adsenseView(); }, { auth: true });
@@ -377,7 +377,7 @@ module.exports = ({ route }) => {
   // ---------- pop-up adverts (picture, GIF or short video after every Nth level) ----------
   // Public: the game asks for these. Nothing is sent when pop-ups are off or no advert is active.
   // Premium members never see pop-up adverts.
-  route('GET', '/api/popups', (ctx) => (ctx.user && Premium.isPremium(ctx.user) ? { enabled: false, every: 0, closeAfter: 0, items: [], premium: true } : { ...Pop.publicView(), premiumOpen: Premium.isOpen() }));
+  route('GET', '/api/popups', (ctx) => (ctx.user && Premium.isPremium(ctx.user) ? { enabled: false, every: 0, closeAfter: 0, mode: 'levels', everyMinutes: 0, items: [], premium: true } : { ...Pop.publicView(), premiumOpen: Premium.isOpen() }));
 
   const popView = () => {
     const { settings, items } = Pop.read();
@@ -393,7 +393,10 @@ module.exports = ({ route }) => {
     if (!Number.isInteger(every) || every < 1 || every > 100) throw new HttpError(400, 'Show a pop-up every 1 to 100 levels.');
     if (!Number.isInteger(closeAfter) || closeAfter < 0 || closeAfter > 15) throw new HttpError(400, 'The Close button can wait 0 to 15 seconds.');
     const m = Pop.read();
-    m.settings = { enabled: !!ctx.body.enabled, every, closeAfter };
+    const mode = ctx.body.mode === 'timer' ? 'timer' : 'levels';
+    const everyMinutes = ctx.body.everyMinutes == null ? (m.settings.everyMinutes || 5) : Number(ctx.body.everyMinutes);
+    if (!Number.isInteger(everyMinutes) || everyMinutes < 1 || everyMinutes > 120) throw new HttpError(400, 'The timer can be 1 to 120 minutes.');
+    m.settings = { enabled: !!ctx.body.enabled, every, closeAfter, mode, everyMinutes };
     Pop.write(m);
     console.log(`[admin] ${ctx.user.username} changed pop-up settings`);
     return popView();

@@ -410,7 +410,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
     const av = url.pathname.match(/^\/avatars\/([a-z0-9_]{3,20})\.jpg$/);
     if (av) return serveAvatar(req, res, av[1]);
-    const ad = url.pathname.match(/^\/ad\/([1-6])$/);
+    const ad = url.pathname.match(/^\/ad\/([1-8])$/);
     if (ad) return serveAd(req, res, Number(ad[1]));
     const page = url.pathname.match(/^\/(about|privacy|disclaimer|delete-account)\/?$/);
     if (page) {

@@ -5,6 +5,8 @@
   var NS = (window.NS = window.NS || {});
   var cfg = null;
   var loadedAt = 0;
+  var lastShown = Date.now(); // timer mode: when the player last saw an advert (or opened the game)
+  var shownCount = 0;
 
   function load() {
     return fetch('/api/popups', { credentials: 'same-origin' })
@@ -131,7 +133,15 @@
   // Called after the player taps "Next puzzle" on a solo win. `solved` = puzzles solved so far.
   NS.afterSolve = function (solved, next) {
     function go() {
-      if (!cfg || !cfg.enabled || !cfg.items.length || !solved || solved % cfg.every !== 0) return next();
+      if (!cfg || !cfg.enabled || !cfg.items.length || !solved) return next();
+      if (cfg.mode === 'timer') {
+        // timer: an advert only appears between levels, once enough minutes have passed since the last one
+        if (Date.now() - lastShown < (cfg.everyMinutes || 5) * 60000) return next();
+        var t = shownCount++ % cfg.items.length;
+        lastShown = Date.now();
+        return show(cfg.items[t], cfg.closeAfter, function () { lastShown = Date.now(); next(); });
+      }
+      if (solved % cfg.every !== 0) return next();
       var i = (solved / cfg.every - 1) % cfg.items.length; // adverts take turns, in order
       show(cfg.items[i], cfg.closeAfter, next);
     }

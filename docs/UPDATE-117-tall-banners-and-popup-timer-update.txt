@@ -1,0 +1,12 @@
+UPDATE 117 - v2.64.0 - Tall banner adverts on the outer edges, and a timer for pop-up adverts
+
+TALL BANNERS
+- Admin > Adverts now has "Tall banners (very wide screens)": one on the far left and one on the far right, in the free space beyond the square adverts.
+- Best size 240 wide x 600 tall (2:5). JPG/PNG is cropped to that shape from the middle. GIF (under 1.5 MB) is kept as it is. Optional link, description and advertiser name (the Dashboard counts views and clicks like the other adverts). AdSense code can go in them too.
+- They only show when there is clear room (roughly 1450 pixels wide or more), never over the game or the square adverts, and never on the login screen, phones or tablets. A little narrower on tighter screens.
+
+POP-UP TIMER
+- Admin > Pop-up adverts: "When to show them" is now either "After a number of levels" (as before) or "On a timer (every few minutes)", 1 to 120 minutes.
+- Timer mode: the advert appears at the next level change once that many minutes have passed since the last one (or since the player opened the game). It never cuts into a level being played. Adverts still take turns in order; the Close wait and Premium rules are unchanged.
+
+FILES: src/ads.js, src/popups.js, src/app.js (ad pictures 7 and 8 served), src/routes/admin.js, public/js/ads.js, public/js/popup.js, public/js/admin.js, public/css/ads.css, public/css/admin.css, public/css/style.css, public/sw.js (cache v95), scripts/admin-test.js, package.json (2.64.0).

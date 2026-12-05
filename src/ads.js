@@ -8,8 +8,11 @@ const path = require('path');
 const { AD_DIR } = require('./adsPath');
 const Adsense = require('./adsense');
 const META = path.join(AD_DIR, 'ads.json');
-const SLOTS = [1, 2, 3, 4, 5, 6];
-const LEFT_SLOTS = 3; // slots 1..3 are on the left, the rest on the right
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
+const LEFT_SLOTS = 3; // slots 1..3 are on the left, 4..6 on the right
+// Slots 7 and 8 are the tall banners further out on wide screens: 7 on the far left, 8 on the far right.
+const BANNER_SLOTS = [7, 8];
+const sideOf = (slot) => (slot <= LEFT_SLOTS || slot === 7 ? 'left' : 'right');
 
 const EXTS = ['jpg', 'gif'];
 const pathFor = (slot, ext) => path.join(AD_DIR, `${slot}.${ext}`);
@@ -38,14 +41,14 @@ function list() {
   for (const slot of SLOTS) {
     // A slot with AdSense code (while AdSense is switched on) shows that instead of a picture.
     const gad = Adsense.sideAd(slot);
-    if (gad) { out.push({ slot, side: slot <= LEFT_SLOTS ? 'left' : 'right', adsense: gad, link: '', alt: '', advertiser: 'Google AdSense', gif: false }); continue; }
+    if (gad) { out.push({ slot, side: sideOf(slot), banner: BANNER_SLOTS.includes(slot), adsense: gad, link: '', alt: '', advertiser: 'Google AdSense', gif: false }); continue; }
     let st;
     try { st = fs.statSync(fileOf(slot)); } catch { continue; }
     if (!st.isFile()) continue;
     const m = meta[slot] || {};
-    out.push({ slot, side: slot <= LEFT_SLOTS ? 'left' : 'right', image: `/ad/${slot}?v=${Math.floor(st.mtimeMs)}`, link: m.link || '', alt: m.alt || '', advertiser: m.advertiser || '', gif: isGif(slot) });
+    out.push({ slot, side: sideOf(slot), banner: BANNER_SLOTS.includes(slot), image: `/ad/${slot}?v=${Math.floor(st.mtimeMs)}`, link: m.link || '', alt: m.alt || '', advertiser: m.advertiser || '', gif: isGif(slot) });
   }
   return out;
 }
 
-module.exports = { AD_DIR, SLOTS, fileOf, pathFor, clear, isGif, readMeta, writeMeta, list };
+module.exports = { AD_DIR, SLOTS, BANNER_SLOTS, fileOf, pathFor, clear, isGif, readMeta, writeMeta, list };

@@ -68,7 +68,9 @@
         img.onerror = () => reject(new Error('Could not open that picture.'));
         img.onload = () => {
           let sx = 0, sy = 0, sw = img.width, sh = img.height;
-          if (o.square) { const m = Math.min(sw, sh); sx = Math.floor((sw - m) / 2); sy = Math.floor((sh - m) / 2); sw = sh = m; }
+          if (o.ratio) { // crop the middle to a tall banner shape (width : height = ratio)
+            if (sw / sh > o.ratio) { const w = Math.floor(sh * o.ratio); sx = Math.floor((sw - w) / 2); sw = w; } else { const hh = Math.floor(sw / o.ratio); sy = Math.floor((sh - hh) / 2); sh = hh; }
+          } else if (o.square) { const m = Math.min(sw, sh); sx = Math.floor((sw - m) / 2); sy = Math.floor((sh - m) / 2); sw = sh = m; }
           const k = Math.min(1, o.max / Math.max(sw, sh));
           const c = document.createElement('canvas');
           c.width = Math.max(1, Math.round(sw * k));
@@ -342,11 +344,12 @@
 
   // ---------- adverts ----------
   let ads = [];
-  const adName = (slot) => (slot <= 3 ? `Left ${slot}` : `Right ${slot - 3}`);
+  const adName = (slot) => (slot === 7 ? 'Left tall banner' : slot === 8 ? 'Right tall banner' : slot <= 3 ? `Left ${slot}` : `Right ${slot - 3}`);
   function adCard(slot) {
     const cur = ads.find((a) => a.slot === slot);
     let data = null;
-    const preview = h('div', { class: 'adm-ad-prev' });
+    const tall = slot >= 7;
+    const preview = h('div', { class: 'adm-ad-prev' + (tall ? ' tall' : '') });
     const showPreview = (src) => { preview.textContent = ''; if (src) preview.append(h('img', { src, alt: '' })); else preview.textContent = 'Empty'; };
     showPreview(cur && cur.image ? cur.image : null);
     if (cur && cur.adsense) preview.textContent = 'Google AdSense ad';
@@ -357,7 +360,7 @@
         if (f.type === 'image/gif') { // animated GIFs are sent as they are (cropping would stop the animation)
           if (f.size > 1_500_000) throw new Error('That GIF is too big. Keep it under 1.5 MB.');
           data = await readAsDataUrl(f);
-        } else data = await fileToJpegDataUrl(f, { square: true, max: 600, maxLen: 250_000, q0: 0.78 });
+        } else data = await fileToJpegDataUrl(f, tall ? { ratio: 0.4, max: 1000, maxLen: 450_000, q0: 0.8 } : { square: true, max: 600, maxLen: 250_000, q0: 0.78 });
         showPreview(data);
       }
       catch (e) { data = null; file.value = ''; toast(e.message, true); }
@@ -807,11 +810,14 @@
   function adsSection() {
     return h('section', { class: 'adm-ads' },
       h('h2', {}, 'Adverts'),
-      h('p', { class: 'adm-hint' }, 'Up to six pictures beside the game on laptops and big screens (not on phones): three on the left and three on the right. Square pictures work best, about 600 x 600. A JPG or PNG is cropped to a square. An animated GIF (under 1.5 MB) is kept as it is and keeps moving; make it square too. Leave a slot empty to hide it; fewer pictures on a side are shown bigger. Type the advertiser\'s name on each advert: the Dashboard uses it to make a private report link for that advertiser.'),
+      h('p', { class: 'adm-hint' }, 'Up to eight pictures beside the game on laptops and big screens (not on phones): three square ones on each side, plus a tall banner on each outer edge. Square pictures work best, about 600 x 600. A JPG or PNG is cropped to a square. An animated GIF (under 1.5 MB) is kept as it is and keeps moving; make it square too. Leave a slot empty to hide it; fewer pictures on a side are shown bigger. Type the advertiser\'s name on each advert: the Dashboard uses it to make a private report link for that advertiser.'),
       h('h3', { class: 'adm-h3' }, 'Left side'),
       h('div', { class: 'adm-ad-grid' }, adCard(1), adCard(2), adCard(3)),
       h('h3', { class: 'adm-h3' }, 'Right side'),
-      h('div', { class: 'adm-ad-grid' }, adCard(4), adCard(5), adCard(6)));
+      h('div', { class: 'adm-ad-grid' }, adCard(4), adCard(5), adCard(6)),
+      h('h3', { class: 'adm-h3' }, 'Tall banners (very wide screens)'),
+      h('p', { class: 'adm-hint' }, 'One tall banner on each outer edge, beyond the square adverts. They show only on wide laptop and desktop screens that have clear room (roughly 1450 pixels wide or more; the banner gets a little narrower on tighter screens); smaller screens simply do not show them. Best size: 240 wide x 600 tall (a 2:5 shape). A JPG or PNG is cropped to that shape from the middle. An animated GIF (under 1.5 MB) is kept as it is; make it 2:5 too.'),
+      h('div', { class: 'adm-ad-grid' }, adCard(7), adCard(8)));
   }
 
   // ---------- login background pictures ----------
@@ -1018,7 +1024,7 @@
   }
 
   // ---------- pop-up adverts ----------
-  let popups = { settings: { enabled: true, every: 10, closeAfter: 4 }, items: [], max: 10 };
+  let popups = { settings: { enabled: true, every: 10, closeAfter: 4, mode: 'levels', everyMinutes: 5 }, items: [], max: 10 };
   const POP_LIMITS = { 'image/gif': 2_500_000, 'video/mp4': 4_000_000, 'video/webm': 4_000_000 };
   const fmtMB = (n) => (n < 100_000 ? Math.max(1, Math.round(n / 1000)) + ' KB' : (n / 1_000_000).toFixed(1) + ' MB');
 
@@ -1100,11 +1106,19 @@
     const on = h('input', { type: 'checkbox', id: 'pop-on' }); on.checked = !!st.enabled;
     const every = h('input', { type: 'text', inputmode: 'numeric', id: 'pop-every', maxlength: '3', value: String(st.every) });
     const wait = h('input', { type: 'text', inputmode: 'numeric', id: 'pop-wait', maxlength: '2', value: String(st.closeAfter) });
+    const mode = h('select', { id: 'pop-mode' }, h('option', { value: 'levels' }, 'After a number of levels'), h('option', { value: 'timer' }, 'On a timer (every few minutes)'));
+    mode.value = st.mode === 'timer' ? 'timer' : 'levels';
+    const mins = h('input', { type: 'text', inputmode: 'numeric', id: 'pop-mins', maxlength: '3', value: String(st.everyMinutes || 5) });
+    const levelsField = h('div', { class: 'field' }, h('label', { for: 'pop-every' }, 'Show one after every … levels'), every);
+    const timerField = h('div', { class: 'field' }, h('label', { for: 'pop-mins' }, 'Show one every … minutes (1 to 120)'), mins,
+      h('p', { class: 'adm-hint' }, 'The advert appears at the next level change once that many minutes have passed since the last one (or since the player opened the game). It never cuts into a level the player is playing.'));
+    const paintMode = () => { levelsField.hidden = mode.value === 'timer'; timerField.hidden = mode.value !== 'timer'; };
+    mode.addEventListener('change', paintMode); paintMode();
     const saveSet = h('button', { class: 'btn small', type: 'button' }, 'Save settings');
     saveSet.addEventListener('click', async () => {
       saveSet.disabled = true;
       try {
-        popups = await api('/admin/popups/settings', { method: 'PUT', body: { enabled: on.checked, every: Number(every.value), closeAfter: Number(wait.value) } });
+        popups = await api('/admin/popups/settings', { method: 'PUT', body: { enabled: on.checked, every: Number(every.value), closeAfter: Number(wait.value), mode: mode.value, everyMinutes: Number(mins.value) } });
         toast('Settings saved'); draw();
       } catch (e) { toast(e.message, true); saveSet.disabled = false; }
     });
@@ -1131,10 +1145,11 @@
 
     return h('section', { class: 'adm-ads' },
       h('h2', {}, 'Pop-up adverts'),
-      h('p', { class: 'adm-hint' }, 'Shown after a player finishes every Nth level in solo play (never in challenges or the Daily puzzle). The adverts take turns in the order below. Players can always close one after the short wait.'),
+      h('p', { class: 'adm-hint' }, 'Shown in solo play, after every Nth level or on a timer of your choice (never in challenges or the Daily puzzle). The adverts take turns in the order below. Players can always close one after the short wait.'),
       h('div', { class: 'card' },
         h('div', { class: 'field adm-check' }, on, h('label', { for: 'pop-on' }, 'Show pop-up adverts')),
-        h('div', { class: 'field' }, h('label', { for: 'pop-every' }, 'Show one after every … levels'), every),
+        h('div', { class: 'field' }, h('label', { for: 'pop-mode' }, 'When to show them'), mode),
+        levelsField, timerField,
         h('div', { class: 'field' }, h('label', { for: 'pop-wait' }, 'Close button appears after … seconds (0 to 15)'), wait),
         h('div', { class: 'adm-actions' }, saveSet)),
       h('div', { class: 'adm-ad-grid' }, popups.items.map((i, n) => popupItem(i, n + 1))),
