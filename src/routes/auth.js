@@ -59,6 +59,7 @@ function publicUser(u) {
     premiumDaysLeft: Premium.daysLeft(u),
     premiumOpen: Premium.isOpen(),
     entryFeeOpen: require('../entryfee').isOpen(),
+    showcase: require('../treasures').showcaseOf(u),
     quizOpen: Quiz.isOpen(),
     quizAdmin: require('./admin').isAdmin(u),
     isAdmin: require('./admin').isAdmin(u),

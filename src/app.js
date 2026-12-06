@@ -16,6 +16,7 @@ const WorldBg = require('./worldbg');
 const Slide = require('./slide');
 const Pages = require('./pages');
 const Pop = require('./popups');
+const Treasures = require('./treasures');
 const Commentary = require('./commentary');
 const Radio = require('./radio');
 const Presence = require('./presence');
@@ -275,6 +276,22 @@ function servePopup(req, res, id) {
   serveMedia(req, res, file, Pop.MIME_BY_EXT[item.ext]);
 }
 
+// Treasure pictures and videos. The address is only handed to owners (and the admin), and the id cannot be guessed. Videos need Range support.
+function serveTreasure(req, res, id) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY_HEADERS); return res.end(); }
+  const item = Treasures.find(id);
+  if (!item || !Treasures.hasFile(item)) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
+  serveMedia(req, res, Treasures.fileOf(item), Treasures.MIME_BY_EXT[item.ext]);
+}
+
+// Treasure pictures and videos. The id cannot be guessed, and the game only hands the address to owners (and the admin). Videos need Range support.
+function serveTreasure(req, res, id) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY_HEADERS); return res.end(); }
+  const item = Treasures.find(id);
+  if (!item || !Treasures.hasFile(item)) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
+  serveMedia(req, res, Treasures.fileOf(item), Treasures.MIME_BY_EXT[item.ext]);
+}
+
 // The audio adverts played in the contest commentary's commercial break.
 function serveAudioAd(req, res, id) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, SECURITY_HEADERS); return res.end(); }
@@ -390,6 +407,7 @@ require('./routes/invites')({ route });
 require('./routes/quiz')({ route });
 require('./routes/social')({ route });
 require('./routes/devices')({ route });
+require('./routes/treasures')({ route });
 require('./points').migrate(); // one time: category points for existing players
 require('./weekly').start();   // weekly leaderboard prizes
 require('./accountDelete').start();   // removes accounts whose 3-day deletion wait is over
@@ -429,6 +447,8 @@ const server = http.createServer(async (req, res) => {
     if (slp) return serveSlide(req, res, slp[1]);
     const pop = url.pathname.match(/^\/popup\/([0-9a-f]{10})$/);
     if (pop) return servePopup(req, res, pop[1]);
+    const trs = url.pathname.match(/^\/treasure\/([0-9a-f]{10})$/);
+    if (trs) return serveTreasure(req, res, trs[1]);
     const rad = url.pathname.match(/^\/radio\/([0-9a-f]{10})$/);
     if (rad) return serveRadio(req, res, rad[1]);
     const aad = url.pathname.match(/^\/audioad\/([0-9a-f]{10})$/);

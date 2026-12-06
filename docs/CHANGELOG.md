@@ -1669,3 +1669,11 @@ UPDATE 117 - v2.64.0 - Tall banner adverts (far left and far right) and a timer 
 - Admin > Pop-up adverts: choose "after N levels" or "every N minutes" (1-120).
 
 FILES: see docs/UPDATE-117-tall-banners-and-popup-timer-update.txt (cache v95, package.json 2.64.0).
+
+UPDATE 118 - v2.65.0 - Five African pattern themes (Kente, Adire, Ankara, Mud cloth, Ndebele)
+
+FILES: see docs/UPDATE-118-african-themes-update.txt (cache v96, package.json 2.65.0).
+
+UPDATE 119 - v2.66.0 - Treasures: animated collectibles players unlock with points or buy with coins; badge beside the name; Admin > Treasures upload.
+
+FILES: see docs/UPDATE-119-treasures-update.txt (cache v97, package.json 2.66.0).

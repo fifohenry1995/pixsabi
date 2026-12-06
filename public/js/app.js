@@ -1674,7 +1674,8 @@
         avatarEl(me.avatar, me.username, 'big', me.title ? me.title.tier : undefined),
         h('div', { class: 'grow' },
           h('div', { class: 'home-name' }, `Welcome back, ${me.username}`, me.premium ? ' ' : null, me.premium ? premiumMark() : null),
-          h('div', { class: 'muted' }, me.title ? `${me.title.icon} ${me.title.name}` + (next ? ` · ${next.min - me.points} points to ${next.name}` : '') : '')));
+          h('div', { class: 'muted' }, me.title ? `${me.title.icon} ${me.title.name}` + (next ? ` · ${next.min - me.points} points to ${next.name}` : '') : '')),
+        treasureBadge(me.showcase, true));
       main.append(helloEl);
 
       const latest = news.items[0];
@@ -1700,6 +1701,7 @@
       let lastEl = carouselEl;
       for (const r of (sponsored.races || [])) { const c = sponsoredCard(r); lastEl.after(c); lastEl = c; }
       main.append(h('a', { class: 'card invite-home', href: '#/invite' }, h('div', { class: 'grow' }, h('b', {}, 'Invite a friend'), h('div', { class: 'muted' }, ['You both get ', coinIcon(13), ' 50 coins when they solve a level'])), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›')));
+      main.append(h('a', { class: 'card invite-home', href: '#/treasures' }, h('div', { class: 'grow' }, h('b', {}, 'Treasures'), h('div', { class: 'muted' }, 'Unlock or buy animated collectibles')), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›')));
       main.append(installSlot(true));
     } catch (e) { main.textContent = ''; main.append(errorCard(e, () => viewHome())); }
   }
@@ -1732,6 +1734,96 @@
       main.append(h('a', { class: 'btn alt block', href: '#/' }, 'Back to home'));
       if (r.unseen) api('/announcements/seen', { method: 'POST' }).catch(() => {});
     } catch (e) { main.textContent = ''; main.append(errorCard(e, viewNews)); }
+  }
+
+
+  // ---------- Treasures: animated collectibles, unlocked with points or bought with coins ----------
+  const RARITY_NAME = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+  let treasureWatch = null;
+  // A looping picture or video. Videos play only while they are on screen, to save battery and data.
+  function treasureMedia(t, cls) {
+    if (t.kind === 'video') {
+      const v = h('video', { class: cls || 'tre-media', src: t.url, loop: true, playsinline: true, preload: 'metadata', 'aria-label': t.name });
+      v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+      if ('IntersectionObserver' in window) {
+        treasureWatch = treasureWatch || new IntersectionObserver((list) => list.forEach((en) => { const el = en.target; if (en.isIntersecting) { const p = el.play(); if (p && p.catch) p.catch(() => {}); } else el.pause(); }), { threshold: 0.25 });
+        treasureWatch.observe(v);
+      } else v.autoplay = true;
+      return v;
+    }
+    return h('img', { class: cls || 'tre-media', src: t.url, alt: t.name, loading: 'lazy' });
+  }
+  // The small round badge shown beside a name (profile and home). Tapping it opens the collection.
+  function treasureBadge(sc, link) {
+    if (!sc) return null;
+    const m = treasureMedia(sc, 'tre-badge-media');
+    const w = h(link ? 'a' : 'span', { class: 'tre-badge r-' + (sc.rarity || 'common'), title: sc.name, ...(link ? { href: '#/treasures', 'aria-label': sc.name + ' - open my treasures' } : { role: 'img', 'aria-label': sc.name }) }, m);
+    return w;
+  }
+  function treasureViewer(t) {
+    const ov = h('div', { class: 'overlay tre-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.name });
+    const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    const m = treasureMedia(t, 'tre-big');
+    if (m.tagName === 'VIDEO') m.autoplay = true;
+    ov.append(h('div', { class: 'tre-card r-' + t.rarity },
+      m, h('div', { class: 'tre-name' }, t.name), h('span', { class: 'tre-chip r-' + t.rarity }, RARITY_NAME[t.rarity] || 'Common'),
+      t.blurb ? h('p', { class: 'muted' }, t.blurb) : null,
+      h('button', { class: 'btn block', type: 'button', onclick: close }, 'Close')));
+    ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+    document.body.append(ov);
+  }
+  async function viewTreasures() {
+    const main = shell('me');
+    main.classList.add('stack');
+    main.append(spinner());
+    try {
+      let r = await api('/treasures');
+      const draw = () => {
+        main.textContent = '';
+        const grid = h('div', { class: 'tre-grid' });
+        for (const t of r.items) {
+          const card = h('div', { class: 'tre-item r-' + t.rarity + (t.owned ? ' owned' : ' locked') });
+          if (t.owned) {
+            const art = h('button', { class: 'tre-art', type: 'button', 'aria-label': 'View ' + t.name, onclick: () => treasureViewer(t) }, treasureMedia(t));
+            card.append(art);
+          } else card.append(h('div', { class: 'tre-art tre-lock', 'aria-hidden': 'true' }, h('span', {}, '🔒')));
+          card.append(h('div', { class: 'tre-name' }, t.name), h('span', { class: 'tre-chip r-' + t.rarity }, RARITY_NAME[t.rarity] || 'Common'));
+          if (t.blurb) card.append(h('div', { class: 'muted tre-blurb' }, t.blurb));
+          if (t.owned) {
+            card.append(t.showing
+              ? h('button', { class: 'btn small alt block', type: 'button', onclick: () => setShow(null) }, 'Showing on my profile ✓')
+              : h('button', { class: 'btn small block', type: 'button', onclick: () => setShow(t.id) }, 'Show on my profile'));
+          } else if (t.canUnlockFree) {
+            card.append(h('button', { class: 'btn small green block', type: 'button', onclick: () => getIt(t, 'unlock') }, `Unlock free (${t.unlockPoints} points reached)`));
+          } else {
+            if (t.unlockPoints) card.append(h('div', { class: 'muted tre-need' }, `Free at ${t.unlockPoints} points (you have ${r.points})`));
+            if (t.canBuy) card.append(h('button', { class: 'btn small block', type: 'button', disabled: r.coins < t.price, onclick: () => getIt(t, 'buy') }, ['Buy for ', coinIcon(13), ' ' + t.price]));
+          }
+          grid.append(card);
+        }
+        main.append(h('h2', {}, 'Treasures'),
+          h('div', { class: 'card' },
+            h('p', {}, `Collect animated treasures. Unlock them by reaching a points level, or buy them with coins. Show your favourite next to your name. You have ${r.owned} of ${r.items.length}.`),
+            h('div', { class: 'row' }, h('span', { class: 'chip' }, [coinIcon(14), ` ${r.coins} coins`]), h('button', { class: 'btn small alt', type: 'button', onclick: () => buyCoins() }, 'Buy coins'))),
+          r.items.length ? grid : h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No treasures yet. Check back soon.')),
+          h('a', { class: 'btn alt block', href: '#/me' }, 'Back to my profile'));
+      };
+      const getIt = async (t, how) => {
+        if (how === 'buy' && !window.confirm(`Buy ${t.name} for ${t.price} coins?`)) return;
+        try {
+          const x = await api(`/treasures/${t.id}/get`, { method: 'POST', body: {} });
+          r = x; me.coins = x.coins; me.showcase = x.showcase; try { setStats(me); } catch { /* top bar not ready */ }
+          NS.toast(x.how === 'unlocked' ? `${t.name} unlocked!` : `${t.name} is yours!`); draw();
+        } catch (e) { NS.toast(e.message, true); }
+      };
+      const setShow = async (id) => {
+        try { r = await api('/treasures/showcase', { method: 'POST', body: { id } }); me.showcase = r.showcase; NS.toast(id ? 'Now showing on your profile' : 'Badge hidden'); draw(); }
+        catch (e) { NS.toast(e.message, true); }
+      };
+      draw();
+    } catch (e) { main.textContent = ''; main.append(errorCard(e, viewTreasures)); }
   }
 
   // ---------- invite a friend ----------
@@ -2861,6 +2953,7 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Friends and news'),
         h('a', { class: 'btn block', href: '#/invite' }, 'Invite a friend (50 coins each)'),
+        h('div', { class: 'field' }, h('a', { class: 'btn alt block', href: '#/treasures' }, 'My treasures')),
         h('div', { class: 'field' }, h('a', { class: 'btn alt block', href: '#/news' }, 'Announcements'))),
       accountCards(),
       h('div', { class: 'card' }, bioForm),
@@ -2901,7 +2994,8 @@
           h('div', { class: 'profile-head' },
             avatarEl(p.avatar, p.username, 'big', p.title.tier),
             h('div', { class: 'grow' }, h('h2', {}, p.username, p.premium ? ' ' : null, p.premium ? premiumMark() : null), titleChip(p.title), h('div', { class: 'muted' }, `Rank ${p.rank} of ${p.players}`,
-              p.online ? h('span', { class: 'online-tag' }, ' 🟢 Online now') : null))),
+              p.online ? h('span', { class: 'online-tag' }, ' 🟢 Online now') : null)),
+            treasureBadge(p.showcase, p.you)),
           p.bio ? h('p', { class: 'bio' }, p.bio) : h('p', { class: 'muted' }, p.you ? 'You have not added a description yet.' : 'No description yet.'),
           h('div', { class: 'stats' },
             h('div', { class: 'stat' }, h('b', {}, String(p.points)), h('span', {}, 'Points')),
@@ -2955,8 +3049,8 @@
       list.textContent = '';
       for (const t of NS.theme.list) {
         const on = cur() === t.id;
-        const sw = h('span', { class: 'th-sw', 'aria-hidden': 'true' });
-        sw.append(...t.swatch.map((c) => { const i = document.createElement('i'); i.style.background = c; return i; }));
+        const sw = h('span', { class: 'th-sw' + (t.pat ? ' pat th-' + t.pat : ''), 'aria-hidden': 'true' });
+        if (!t.pat) sw.append(...t.swatch.map((c) => { const i = document.createElement('i'); i.style.background = c; return i; }));
         list.append(h('button', { class: 'th-card', type: 'button', 'aria-pressed': on ? 'true' : 'false', onclick: () => { NS.theme.set(t.id); draw(); } },
           sw, h('b', {}, t.name), h('small', {}, t.note), h('span', { class: 'th-on' }, on ? 'In use' : '')));
       }
@@ -3282,6 +3376,7 @@
       case 'play': return viewPlay();
       case 'news': return viewNews();
       case 'invite': return viewInvite();
+      case 'treasures': return viewTreasures();
       default: return viewHome();
     }
   }

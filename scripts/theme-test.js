@@ -50,10 +50,10 @@ class Client {
   await page.goto(base() + '/#/settings');
   await page.waitForSelector('.th-card');
   assert.strictEqual(await theme(), 'neon'); assert.strictEqual(await ac(), '#5ee7ff');
-  assert.strictEqual(await page.locator('.th-card').count(), 4);
+  assert.strictEqual(await page.locator('.th-card').count(), 9);
   assert.strictEqual(await page.locator('.th-card[aria-pressed="true"] b').innerText(), 'Futuristic');
   assert.strictEqual(await page.evaluate(() => document.querySelector('meta[name="theme-color"]').content), '#0a0220');
-  ok('new players get the futuristic theme and the picker lists four themes');
+  ok('new players get the futuristic theme and the picker lists nine themes');
 
   await page.locator('.th-card', { hasText: 'Sunset' }).click();
   assert.strictEqual(await theme(), 'sunset'); assert.strictEqual(await ac(), '#ff9f43');
@@ -64,6 +64,15 @@ class Client {
   await page.reload(); await page.waitForSelector('.th-card');
   assert.strictEqual(await theme(), 'sunset');
   ok('picking a theme changes the whole game at once and is remembered after reload');
+
+  for (const [name, id, col] of [['Kente', 'kente', '#f5b800'], ['Adire', 'adire', '#8fc7ff'], ['Ankara', 'ankara', '#19d3c5'], ['Mud cloth', 'mudcloth', '#e8c9a0'], ['Ndebele', 'ndebele', '#ffd23f']]) {
+    await page.locator('.th-card', { hasText: name }).click();
+    assert.strictEqual(await theme(), id); assert.strictEqual(await ac(), col);
+    const strip = await page.evaluate(() => getComputedStyle(document.querySelector('.nav')).backgroundImage);
+    assert.ok(strip.includes(id + '-strip.svg'), id + ' has its pattern strip on the bottom bar');
+    assert.strictEqual((await fetch(base() + '/img/patterns/' + id + '.svg')).status, 200);
+  }
+  ok('the five African pattern themes apply their colours and pattern strips');
 
   await page.locator('.th-card', { hasText: 'Classic' }).click();
   const classicBorder = await page.evaluate(() => getComputedStyle(document.querySelector('.card')).borderTopColor);

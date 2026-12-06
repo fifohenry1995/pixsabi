@@ -1,0 +1,17 @@
+UPDATE 119 - v2.66.0 - Treasures: animated collectibles players unlock or buy
+
+FOR PLAYERS
+- New Treasures page (Home card, and Me > My treasures). Each treasure is a short looping animation (video, GIF or picture) with a name and a rarity (Common, Rare, Epic, Legendary).
+- Unlock free by reaching a points level, or buy with coins. Treasures a player does not own yet show a lock (the picture stays hidden until they own it).
+- Show one treasure as a round animated badge next to the name on the home screen and on the player's profile (others see it on their profile). The first treasure a player gets is shown automatically; they can change or hide it.
+- Videos play only while on screen, silently, to save data and battery.
+
+FOR YOU (Admin > Treasures)
+- Upload a video (MP4/WEBM up to 3 MB), GIF (up to 2.5 MB) or picture; set name, one-line description, rarity, coin price (0 = cannot be bought) and "unlocks free at ... points" (0 = none). Needs a price, unlock points, or both.
+- Edit, hide (untick Active) or delete any time. Shows how many players collected each one. Up to 60 treasures.
+- Files are saved in content/treasures (included in backups).
+- Everything is a known item at a fixed price. Nothing is random.
+- Starter file made from your Zeus clip: zeus-treasure.mp4 (648 KB, no sound, 400 wide). Suggested: Legendary, price 200, unlock at 3000 points.
+- Only upload artwork you made or may use.
+
+FILES: src/treasures.js (new), src/routes/treasures.js (new), src/app.js, src/routes/auth.js, src/routes/profile.js, public/js/app.js, public/js/admin.js, public/css/treasures.css (new), public/css/admin.css, public/index.html, public/sw.js (cache v97), scripts/treasures-test.js (new), package.json (2.66.0).

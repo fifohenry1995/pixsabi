@@ -5,10 +5,10 @@
      answer are NEVER stored: they always come fresh from the server, so nothing about the answers is kept.
    - Files are fetched from the network first, so players always get your latest update.
      The saved copy is only used when the phone has no connection. */
-const CACHE = 'pixsabi-shell-v95';
+const CACHE = 'pixsabi-shell-v97';
 const PICS = 'pixsabi-pics-v1';
 const MAX_PICS = 80;
-const SHELL = ['/', '/offline.html', '/css/style.css', '/css/pwa.css', '/css/ads.css', '/css/popup.css', '/css/themes.css', '/js/theme.js', '/js/ads.js', '/js/track.js', '/js/popup.js', '/js/sound.js', '/js/music.js', '/js/game.js', '/js/avatars.js', '/js/commentary.js', '/js/app.js', '/js/pwa.js', '/js/offline.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const SHELL = ['/', '/offline.html', '/css/style.css', '/css/pwa.css', '/css/ads.css', '/css/popup.css', '/css/themes.css', '/css/treasures.css', '/js/theme.js', '/js/ads.js', '/js/track.js', '/js/popup.js', '/js/sound.js', '/js/music.js', '/js/game.js', '/js/avatars.js', '/js/commentary.js', '/js/app.js', '/js/pwa.js', '/js/offline.js', '/manifest.webmanifest', '/img/patterns/kente.svg', '/img/patterns/kente-strip.svg', '/img/patterns/adire.svg', '/img/patterns/adire-strip.svg', '/img/patterns/ankara.svg', '/img/patterns/ankara-strip.svg', '/img/patterns/mudcloth.svg', '/img/patterns/mudcloth-strip.svg', '/img/patterns/ndebele.svg', '/img/patterns/ndebele-strip.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

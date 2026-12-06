@@ -98,6 +98,57 @@ html:not([data-theme="classic"]) .coin-ico circle:last-child { stroke: rgba(6, 6
 html:not([data-theme="classic"]) .pack-coins { color: var(--ac-hi); }
 html:not([data-theme="classic"]) .pack[aria-pressed="true"] { border-color: var(--ac); background: rgba(var(--ac-rgb), 0.14); box-shadow: 0 0 14px rgba(var(--ac-rgb), 0.4); }
 
+/* ----- African pattern themes: each has its own colours, a faint woven pattern on the background and a pattern strip on the top and bottom bars ----- */
+html[data-theme="kente"] {
+  --ac: #f5b800; --ac-hi: #ffe07a; --ac-rgb: 245, 184, 0; --ac2: #d62828; --bar: rgba(14, 9, 4, 0.92); --panel: rgba(22, 14, 6, 0.8);
+  --night: #120d06; --night-2: #2b1b08; --violet: #1b8a4a; --violet-hi: #3fbf6a; --violet-deep: #0f4a24;
+  --lav: #f6e6b8; --lav-soft: rgba(245, 184, 0, 0.32); --muted: #d3bf8c; --card: rgba(46, 30, 10, 0.74); --glow: 0 0 22px rgba(245, 184, 0, 0.45);
+  --gold-rgb: 245, 184, 0; --gold: #f5b800; --gold-hi: #ffe07a; --gold-deep: #a07a00; --pat: url(/img/patterns/kente.svg); --strip: url(/img/patterns/kente-strip.svg);
+}
+html[data-theme="adire"] {
+  --ac: #8fc7ff; --ac-hi: #cfe6ff; --ac-rgb: 143, 199, 255; --ac2: #4f6bff; --bar: rgba(5, 9, 40, 0.92); --panel: rgba(6, 12, 52, 0.8);
+  --night: #050a2a; --night-2: #0f2068; --violet: #2b45b8; --violet-hi: #5b7bff; --violet-deep: #16277a;
+  --lav: #d6e4ff; --lav-soft: rgba(143, 199, 255, 0.32); --muted: #a9bde8; --card: rgba(16, 32, 110, 0.7); --glow: 0 0 22px rgba(143, 199, 255, 0.45);
+  --gold-rgb: 143, 199, 255; --gold: #8fc7ff; --gold-hi: #cfe6ff; --gold-deep: #4a78b8; --pat: url(/img/patterns/adire.svg); --strip: url(/img/patterns/adire-strip.svg);
+}
+html[data-theme="ankara"] {
+  --ac: #19d3c5; --ac-hi: #8ff3ea; --ac-rgb: 25, 211, 197; --ac2: #ff8a1f; --bar: rgba(4, 18, 22, 0.92); --panel: rgba(5, 26, 32, 0.8);
+  --night: #06181d; --night-2: #0c3a42; --violet: #c8541a; --violet-hi: #ff8a1f; --violet-deep: #8a3410;
+  --lav: #d3fbf6; --lav-soft: rgba(25, 211, 197, 0.32); --muted: #9fd8d2; --card: rgba(10, 58, 66, 0.7); --glow: 0 0 22px rgba(25, 211, 197, 0.45);
+  --gold-rgb: 25, 211, 197; --gold: #19d3c5; --gold-hi: #8ff3ea; --gold-deep: #0e8a80; --pat: url(/img/patterns/ankara.svg); --strip: url(/img/patterns/ankara-strip.svg);
+}
+html[data-theme="mudcloth"] {
+  --ac: #e8c9a0; --ac-hi: #f6e3c8; --ac-rgb: 232, 201, 160; --ac2: #c8693a; --bar: rgba(23, 15, 10, 0.92); --panel: rgba(32, 21, 14, 0.8);
+  --night: #170f0a; --night-2: #33231a; --violet: #8a4a2b; --violet-hi: #c8693a; --violet-deep: #5a2e1a;
+  --lav: #f1dcc2; --lav-soft: rgba(232, 201, 160, 0.32); --muted: #c4a98a; --card: rgba(60, 40, 28, 0.72); --glow: 0 0 22px rgba(232, 201, 160, 0.45);
+  --gold-rgb: 232, 201, 160; --gold: #e8c9a0; --gold-hi: #f6e3c8; --gold-deep: #a68858; --pat: url(/img/patterns/mudcloth.svg); --strip: url(/img/patterns/mudcloth-strip.svg);
+}
+html[data-theme="ndebele"] {
+  --ac: #ffd23f; --ac-hi: #fff0a6; --ac-rgb: 255, 210, 63; --ac2: #2ec4ff; --bar: rgba(11, 16, 48, 0.92); --panel: rgba(12, 20, 62, 0.8);
+  --night: #0b1030; --night-2: #1a2870; --violet: #d62f3c; --violet-hi: #ff6b6b; --violet-deep: #8f1c26;
+  --lav: #fff1c1; --lav-soft: rgba(255, 210, 63, 0.32); --muted: #bcc3ee; --card: rgba(26, 40, 112, 0.7); --glow: 0 0 22px rgba(255, 210, 63, 0.45);
+  --gold-rgb: 255, 210, 63; --gold: #ffd23f; --gold-hi: #fff0a6; --gold-deep: #b8921c; --pat: url(/img/patterns/ndebele.svg); --strip: url(/img/patterns/ndebele-strip.svg);
+}
+html[data-theme="kente"] body, html[data-theme="adire"] body, html[data-theme="ankara"] body, html[data-theme="mudcloth"] body, html[data-theme="ndebele"] body {
+  background-image: var(--pat), radial-gradient(900px 520px at 50% -8%, rgba(var(--ac-rgb), 0.2), transparent 62%), linear-gradient(180deg, var(--night-2), var(--night));
+  background-size: auto, auto, auto; background-attachment: fixed, scroll, scroll;
+}
+/* the woven strip replaces the green-white-green flag stripe, and runs along the top edge of the bottom bar */
+html[data-theme="kente"] .top::after, html[data-theme="adire"] .top::after, html[data-theme="ankara"] .top::after, html[data-theme="mudcloth"] .top::after, html[data-theme="ndebele"] .top::after {
+  height: 10px; bottom: -10px; opacity: 1; background: var(--strip) repeat-x left top;
+}
+html[data-theme="kente"] .nav, html[data-theme="adire"] .nav, html[data-theme="ankara"] .nav, html[data-theme="mudcloth"] .nav, html[data-theme="ndebele"] .nav {
+  border-top: 0; background: var(--strip) repeat-x left top, var(--bar); padding-top: 10px;
+}
+html[data-theme="kente"] .card, html[data-theme="adire"] .card, html[data-theme="ankara"] .card, html[data-theme="mudcloth"] .card, html[data-theme="ndebele"] .card { border-width: 1.5px; }
+/* theme picker: the pattern shows in the swatch of the African themes */
+.th-sw.pat { height: 34px; }
+.th-sw.th-kente { background: #2b1b08 url(/img/patterns/kente.svg) center / auto 220%; }
+.th-sw.th-adire { background: #0f2068 url(/img/patterns/adire.svg) center / auto 220%; }
+.th-sw.th-ankara { background: #0c3a42 url(/img/patterns/ankara.svg) center / auto 220%; }
+.th-sw.th-mudcloth { background: #33231a url(/img/patterns/mudcloth.svg) center / auto 220%; }
+.th-sw.th-ndebele { background: #1a2870 url(/img/patterns/ndebele.svg) center / auto 220%; }
+
 /* ----- theme picker in Settings ----- */
 .th-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .th-card { display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: left; padding: 10px; border-radius: 14px; border: 1.5px solid var(--lav-soft); background: rgba(255, 255, 255, 0.05); color: var(--text); min-height: 48px; }

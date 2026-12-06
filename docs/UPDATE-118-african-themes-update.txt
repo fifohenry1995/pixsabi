@@ -1,0 +1,11 @@
+UPDATE 118 - v2.65.0 - Five African pattern themes
+
+Players pick them in Settings > Theme (kept on their phone, like the other themes):
+- Kente: woven gold, green and red on black. Gold-green-red strip.
+- Adire: indigo resist-dye circles and diamonds, blue glow.
+- Ankara: bold wax-print circles, teal with orange.
+- Mud cloth: earth tones with cream bogolan marks.
+- Ndebele: bright geometric triangles, yellow, blue and red.
+Each has its own colours for buttons, letters, cards and glows, a faint pattern behind the game, and a woven pattern strip under the top bar and above the bottom menu bar. The picker shows the pattern in each card. Futuristic stays the default; Classic, Naija Green and Sunset are unchanged.
+
+FILES: public/img/patterns/*.svg (10 new), public/css/themes.css, public/js/theme.js, public/js/app.js, public/sw.js (cache v96, patterns cached offline), package.json (2.65.0).

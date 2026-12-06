@@ -64,6 +64,8 @@ module.exports = ({ route }) => {
         online: Presence.isOnline(u.id),
         joined: u.createdAt,
         premium: Premium.isPremium(u),
+        showcase: require('../treasures').showcaseOf(u),
+        treasureCount: Object.keys(u.treasures || {}).length,
       },
     };
   }, { auth: true });

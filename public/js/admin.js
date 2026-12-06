@@ -1163,6 +1163,97 @@
           h('p', { class: 'adm-hint' }, 'Pop-ups are for your own adverts only. Google does not allow its AdSense ads inside pop-ups.')));
   }
 
+
+  // ---------- treasures: animated collectibles players unlock with points or buy with coins ----------
+  const TRE_LIMITS = { 'image/gif': 2_500_000, 'video/mp4': 3_000_000, 'video/webm': 3_000_000 };
+  function treasuresSection() {
+    const box = h('div', { class: 'stack' });
+    let data = { items: [], max: 60, rarities: ['common', 'rare', 'epic', 'legendary'] };
+    const media = (i) => {
+      if (i.missing) return h('div', { class: 'adm-ad-prev' }, 'File missing');
+      if (i.kind === 'video') { const v = h('video', { src: i.url, controls: true, playsinline: true, loop: true, preload: 'metadata' }); v.muted = true; return h('div', { class: 'adm-ad-prev trea' }, v); }
+      return h('div', { class: 'adm-ad-prev trea' }, h('img', { src: i.url, alt: '' }));
+    };
+    const rarityPick = (cur) => { const sel = h('select', { 'aria-label': 'Rarity' }); data.rarities.forEach((r) => sel.append(h('option', { value: r }, r[0].toUpperCase() + r.slice(1)))); sel.value = cur || 'common'; return sel; };
+    const num = (v, label) => h('input', { type: 'text', inputmode: 'numeric', maxlength: '8', value: String(v || 0), 'aria-label': label });
+
+    function item(i) {
+      const name = h('input', { type: 'text', maxlength: '40', value: i.name, 'aria-label': 'Name' });
+      const blurb = h('input', { type: 'text', maxlength: '140', value: i.blurb || '', placeholder: 'One line about it (optional)', 'aria-label': 'Description' });
+      const rar = rarityPick(i.rarity), price = num(i.price, 'Coin price'), pts = num(i.unlockPoints, 'Unlock points');
+      const act = h('input', { type: 'checkbox', id: 'tre-' + i.id }); act.checked = !!i.active;
+      const save = h('button', { class: 'btn small', type: 'button' }, 'Save');
+      const del = h('button', { class: 'btn small danger', type: 'button' }, 'Delete');
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try { data = await api('/admin/treasures/' + i.id, { method: 'PUT', body: { name: name.value, blurb: blurb.value, rarity: rar.value, price: price.value, unlockPoints: pts.value, active: act.checked } }); toast('Saved'); paint(); }
+        catch (e) { toast(e.message, true); save.disabled = false; }
+      });
+      del.addEventListener('click', async () => {
+        if (!confirm(`Delete "${i.name}"? Players who own it lose it from their collection.`)) return;
+        try { data = await api('/admin/treasures/' + i.id, { method: 'DELETE' }); toast('Deleted'); paint(); } catch (e) { toast(e.message, true); }
+      });
+      return h('div', { class: 'card' },
+        h('div', { class: 'adm-answer' }, i.name, h('span', { class: 'adm-pill' }, i.kind.toUpperCase()), h('span', { class: 'adm-pill' }, fmtMB(i.bytes || 0)), h('span', { class: 'adm-pill' }, `${i.got || 0} collected`)),
+        media(i),
+        h('div', { class: 'field' }, name), h('div', { class: 'field' }, blurb),
+        h('div', { class: 'field' }, h('label', {}, 'Rarity'), rar),
+        h('div', { class: 'field' }, h('label', {}, 'Coin price (0 = cannot be bought)'), price),
+        h('div', { class: 'field' }, h('label', {}, 'Unlocks free at … points (0 = no free unlock)'), pts),
+        h('div', { class: 'field adm-check' }, act, h('label', { for: 'tre-' + i.id }, 'Active (players can see it)')),
+        h('div', { class: 'adm-actions' }, save, del));
+    }
+
+    function addForm() {
+      let fileData = null;
+      const info = h('p', { class: 'adm-hint' }, 'Short looping video (MP4 or WEBM, up to 3 MB, about 8 seconds, no sound needed), GIF (up to 2.5 MB) or picture. A tall shape about 400 pixels wide plays best.');
+      const file = h('input', { type: 'file', id: 'tre-file', accept: 'image/jpeg,image/png,image/gif,video/mp4,video/webm' });
+      file.addEventListener('change', async () => {
+        const f = file.files[0]; fileData = null; if (!f) return;
+        info.textContent = 'Preparing…';
+        try {
+          if (f.type === 'image/jpeg') fileData = await fileToJpegDataUrl(f, { max: 1000, maxLen: 1_050_000 });
+          else if (f.type === 'image/png' || f.type === 'image/gif' || f.type.startsWith('video/')) {
+            const lim = TRE_LIMITS[f.type] || 800_000;
+            if (f.size > lim) throw new Error(`That file is ${fmtMB(f.size)}. The limit is ${fmtMB(lim)}. Make it smaller or shorter.`);
+            fileData = await readAsDataUrl(f);
+          } else throw new Error('Use a JPG, PNG, GIF, MP4 or WEBM file.');
+          info.textContent = `Ready: ${f.name} (${fmtMB(f.size)})`;
+        } catch (e) { file.value = ''; info.textContent = e.message; toast(e.message, true); }
+      });
+      const name = h('input', { type: 'text', maxlength: '40', placeholder: 'Name, for example Zeus', 'aria-label': 'New treasure name' });
+      const blurb = h('input', { type: 'text', maxlength: '140', placeholder: 'One line about it (optional)', 'aria-label': 'New treasure description' });
+      const rar = rarityPick('rare'), price = num(100, 'Coin price'), pts = num(0, 'Unlock points');
+      const add = h('button', { class: 'btn', type: 'button' }, 'Add treasure');
+      add.addEventListener('click', async () => {
+        if (!fileData) return toast('Choose a video, GIF or picture first.', true);
+        add.disabled = true;
+        try { data = await api('/admin/treasures', { method: 'POST', body: { file: fileData, name: name.value, blurb: blurb.value, rarity: rar.value, price: price.value, unlockPoints: pts.value, active: true } }); toast('Treasure added'); paint(); }
+        catch (e) { toast(e.message, true); add.disabled = false; }
+      });
+      return h('div', { class: 'card' },
+        h('div', { class: 'adm-answer' }, 'Add a treasure'),
+        h('div', { class: 'field' }, h('label', { for: 'tre-file' }, 'Video, GIF or picture'), file, info),
+        h('div', { class: 'field' }, name), h('div', { class: 'field' }, blurb),
+        h('div', { class: 'field' }, h('label', {}, 'Rarity'), rar),
+        h('div', { class: 'field' }, h('label', {}, 'Coin price (0 = cannot be bought)'), price),
+        h('div', { class: 'field' }, h('label', {}, 'Unlocks free at … points (0 = no free unlock)'), pts),
+        h('div', { class: 'adm-actions' }, add));
+    }
+
+    function paint() {
+      box.textContent = '';
+      box.append(
+        h('div', { class: 'adm-ad-grid' }, data.items.map(item)),
+        data.items.length >= data.max ? h('p', { class: 'adm-note' }, `You have ${data.max} treasures, the most allowed. Delete one to add another.`) : addForm());
+    }
+    api('/admin/treasures').then((r) => { data = r; paint(); }).catch((e) => box.append(h('p', { class: 'adm-note' }, e.message)));
+    return h('section', { class: 'adm-ads' },
+      h('h2', {}, 'Treasures'),
+      h('p', { class: 'adm-hint' }, 'Animated collectibles for players to unlock or buy: a short looping video, a GIF or a picture, with a name and a rarity. Each one has a fixed coin price, a free unlock at a points level, or both (a player with enough points gets it free, anyone else can buy it). Players keep what they get, and can show one next to their name on their profile and the home screen. Everything is a known item with a fixed price: nothing is random. Only upload artwork you made or have the right to use.'),
+      box);
+  }
+
   // ---------- PixSabi Radio ----------
   let radioInfo = { max: 8000000, radio: null, now: Date.now() };
   const fmtDur = (sec) => { sec = Math.round(sec); const m = Math.floor(sec / 60), r = sec % 60; return `${m}:${String(r).padStart(2, '0')}`; };
@@ -1392,6 +1483,7 @@
       fold('ads', adsSection()),
       fold('bg', bgSection()),
       fold('worldbg', worldBgSection()),
+      fold('treasures', treasuresSection()),
       fold('popups', popupsSection()),
       fold('commentary', commentarySection()),
       fold('puzzles-naija', naijaSection),
