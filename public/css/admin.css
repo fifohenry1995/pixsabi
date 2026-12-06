@@ -89,5 +89,5 @@
 .adm-table tr.adm-total th, .adm-table tr.adm-total td { border-top: 2px solid rgba(255, 255, 255, 0.35); font-weight: 800; }
 
 .adm-ad-prev.tall { aspect-ratio: 2 / 5; max-width: 140px; }
-.adm-ad-prev.trea { aspect-ratio: 9 / 16; max-width: 180px; }
+.adm-ad-prev.trea { aspect-ratio: 1 / 1; max-width: 220px; }
 .adm-ad-prev.trea video, .adm-ad-prev.trea img { width: 100%; height: 100%; object-fit: cover; display: block; }

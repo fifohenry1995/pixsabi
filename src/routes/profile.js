@@ -65,7 +65,7 @@ module.exports = ({ route }) => {
         joined: u.createdAt,
         premium: Premium.isPremium(u),
         showcase: require('../treasures').showcaseOf(u),
-        treasureCount: Object.keys(u.treasures || {}).length,
+        treasures: require('../treasures').ownedList(u),
       },
     };
   }, { auth: true });

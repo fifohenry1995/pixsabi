@@ -53,10 +53,10 @@ const du = (mime, b) => `data:${mime};base64,${b.toString('base64')}`;
   let l = await call('GET /api/treasures', ada);
   assert.strictEqual(l.items.length, 2, 'inactive treasures are hidden');
   const lz = l.items.find((i) => i.name === 'Zeus');
-  assert.strictEqual(lz.owned, false); assert.strictEqual(lz.url, '', 'locked treasures give no picture address');
+  assert.strictEqual(lz.owned, false); assert.ok(lz.url.startsWith('/treasure/'), 'locked treasures still show their picture so players see what they are getting');
   assert.strictEqual(lz.canBuy, true); assert.strictEqual(lz.canUnlockFree, false);
   assert.strictEqual((await call('GET /api/treasures', bola)).items.find((i) => i.name === 'Zeus').canUnlockFree, true);
-  ok('players see active treasures only; locked ones hide the picture; rules shown per player');
+  ok('players see active treasures only; locked ones still show their picture; rules shown per player');
 
   // ---- buying ----
   await fails(402, () => call('POST /api/treasures/:id/get', bola, { params: { id: crown.id } }), 'You need 50 coins');
@@ -96,6 +96,8 @@ const du = (mime, b) => `data:${mime};base64,${b.toString('base64')}`;
   await call('DELETE /api/admin/treasures/:id', boss, { params: { id: crown.id } });
   assert.ok(!fs.existsSync(T.fileOf(crown)));
   assert.strictEqual(T.showcaseOf(Object.assign({}, ada, { showcase: crown.id })), null, 'a deleted treasure is no longer shown');
+  const pv = require('../src/treasures').ownedList(ada);
+  assert.deepStrictEqual(pv.map((x) => x.name).sort(), ['Zeus']);
   ok('the owner can edit prices and delete a treasure (its file goes too)');
 
   console.log(`\n${passed} treasure checks passed`);

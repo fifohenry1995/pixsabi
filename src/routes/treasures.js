@@ -12,14 +12,14 @@ module.exports = ({ route }) => {
   const isAdmin = (u) => require('./admin').isAdmin(u);
   const needAdmin = (ctx) => { if (!isAdmin(ctx.user)) throw new HttpError(404, 'Not found.'); };
 
-  // What a player sees. The picture or video address is only given for treasures they own, so a locked one stays a surprise.
+  // What a player sees. Every treasure shows its picture or video so players can see what they are unlocking or buying.
   const playerItem = (u, i) => {
     const owned = T.owns(u, i.id);
     const free = i.unlockPoints > 0 && u.points >= i.unlockPoints;
     return {
       id: i.id, name: i.name, blurb: i.blurb || '', rarity: i.rarity, kind: i.kind, price: i.price || 0, unlockPoints: i.unlockPoints || 0,
       owned, canUnlockFree: !owned && free, canBuy: !owned && !free && i.price > 0,
-      url: owned ? T.urlOf(i) : '', showing: owned && u.showcase === i.id,
+      url: T.urlOf(i), showing: owned && u.showcase === i.id,
     };
   };
   const listFor = (u) => {

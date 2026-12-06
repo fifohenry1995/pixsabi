@@ -1206,13 +1206,13 @@
 
     function addForm() {
       let fileData = null;
-      const info = h('p', { class: 'adm-hint' }, 'Short looping video (MP4 or WEBM, up to 3 MB, about 8 seconds, no sound needed), GIF (up to 2.5 MB) or picture. A tall shape about 400 pixels wide plays best.');
+      const info = h('p', { class: 'adm-hint' }, 'Short looping video (MP4 or WEBM, up to 3 MB, about 8 seconds, no sound needed), GIF (up to 2.5 MB) or picture. Every treasure is shown as a square, so make it 500 x 500 pixels. Anything else is cropped from the middle to fit. Pictures (JPG) are cropped and sized to 500 x 500 for you.');
       const file = h('input', { type: 'file', id: 'tre-file', accept: 'image/jpeg,image/png,image/gif,video/mp4,video/webm' });
       file.addEventListener('change', async () => {
         const f = file.files[0]; fileData = null; if (!f) return;
         info.textContent = 'Preparing…';
         try {
-          if (f.type === 'image/jpeg') fileData = await fileToJpegDataUrl(f, { max: 1000, maxLen: 1_050_000 });
+          if (f.type === 'image/jpeg') fileData = await fileToJpegDataUrl(f, { square: true, max: 500, maxLen: 450_000, q0: 0.85 });
           else if (f.type === 'image/png' || f.type === 'image/gif' || f.type.startsWith('video/')) {
             const lim = TRE_LIMITS[f.type] || 800_000;
             if (f.size > lim) throw new Error(`That file is ${fmtMB(f.size)}. The limit is ${fmtMB(lim)}. Make it smaller or shorter.`);

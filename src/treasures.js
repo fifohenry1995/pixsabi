@@ -47,4 +47,11 @@ function showcaseOf(u) {
   return i && hasFile(i) ? { id: i.id, name: i.name, kind: i.kind, url: urlOf(i), rarity: i.rarity } : null;
 }
 
-module.exports = { DIR, MAX_ITEMS, MAX_PRICE, RARITIES, TYPES, MIME_BY_EXT, read, write, newId, fileOf, urlOf, find, hasFile, owns, showcaseOf };
+// The treasures a player owns, for their profile (newest first).
+function ownedList(u) {
+  if (!u || !u.treasures) return [];
+  return Object.entries(u.treasures).sort((a, b) => b[1] - a[1]).map(([id]) => find(id)).filter((i) => i && i.active && hasFile(i))
+    .map((i) => ({ id: i.id, name: i.name, kind: i.kind, url: urlOf(i), rarity: i.rarity }));
+}
+
+module.exports = { ownedList, DIR, MAX_ITEMS, MAX_PRICE, RARITIES, TYPES, MIME_BY_EXT, read, write, newId, fileOf, urlOf, find, hasFile, owns, showcaseOf };

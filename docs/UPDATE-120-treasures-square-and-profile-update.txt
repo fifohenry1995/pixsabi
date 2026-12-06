@@ -1,0 +1,8 @@
+UPDATE 120 - v2.66.1 - Treasures: square 500 x 500, visible before you own them, shown on profiles
+
+- Treasures are square (500 x 500 is the best size). Anything else is cropped from the middle. JPG pictures uploaded in Admin are cropped and sized to 500 x 500 automatically.
+- Players can now SEE every treasure (picture or animation) before they unlock or buy it. Treasures they do not own yet are dimmed with a lock and show what they need (points, coins or both). Tapping one opens a big view with the price and a button to the Treasures page.
+- New "Treasures" card under Badges on the Me page (all treasures, owned first) and on every player's profile (the treasures they own), as square tiles like the badges.
+- zeus-treasure-500.mp4: the Zeus clip cropped square, 500 x 500, 548 KB, no sound.
+
+FILES: src/treasures.js, src/routes/treasures.js, src/routes/profile.js, public/js/app.js, public/js/admin.js, public/css/treasures.css, public/css/admin.css, public/sw.js (cache v98), scripts/treasures-test.js, package.json (2.66.1).

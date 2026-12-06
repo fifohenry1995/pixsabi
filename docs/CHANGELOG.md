@@ -1677,3 +1677,7 @@ FILES: see docs/UPDATE-118-african-themes-update.txt (cache v96, package.json 2.
 UPDATE 119 - v2.66.0 - Treasures: animated collectibles players unlock with points or buy with coins; badge beside the name; Admin > Treasures upload.
 
 FILES: see docs/UPDATE-119-treasures-update.txt (cache v97, package.json 2.66.0).
+
+UPDATE 120 - v2.66.1 - Treasures square 500x500, visible before owning, Treasures card under Badges on Me and profiles.
+
+FILES: see docs/UPDATE-120-treasures-square-and-profile-update.txt (cache v98).

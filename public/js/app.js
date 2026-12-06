@@ -1760,6 +1760,14 @@
     const w = h(link ? 'a' : 'span', { class: 'tre-badge r-' + (sc.rarity || 'common'), title: sc.name, ...(link ? { href: '#/treasures', 'aria-label': sc.name + ' - open my treasures' } : { role: 'img', 'aria-label': sc.name }) }, m);
     return w;
   }
+  // A square tile, like a badge: the picture, its name and (when not owned yet) a lock and how to get it.
+  function treasureTile(t) {
+    const note = t.owned === false ? (t.unlockPoints && t.canBuy ? `${t.unlockPoints} pts or ${t.price} coins` : t.unlockPoints ? `${t.unlockPoints} points` : `${t.price} coins`) : '';
+    const tile = h('button', { class: 'tre-tile r-' + t.rarity + (t.owned === false ? ' locked' : ''), type: 'button', title: t.name, 'aria-label': t.name + (t.owned === false ? ' (not yet yours)' : ''), onclick: () => treasureViewer(t) },
+      h('span', { class: 'tre-sq' }, treasureMedia(t), t.owned === false ? h('span', { class: 'tre-lockmark', 'aria-hidden': 'true' }, '🔒') : null),
+      h('span', { class: 'pbadge-name' }, t.name), note ? h('span', { class: 'pbadge-desc muted' }, note) : null);
+    return tile;
+  }
   function treasureViewer(t) {
     const ov = h('div', { class: 'overlay tre-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': t.name });
     const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
@@ -1770,9 +1778,23 @@
     ov.append(h('div', { class: 'tre-card r-' + t.rarity },
       m, h('div', { class: 'tre-name' }, t.name), h('span', { class: 'tre-chip r-' + t.rarity }, RARITY_NAME[t.rarity] || 'Common'),
       t.blurb ? h('p', { class: 'muted' }, t.blurb) : null,
-      h('button', { class: 'btn block', type: 'button', onclick: close }, 'Close')));
+      t.owned === false ? h('p', { class: 'muted' }, t.unlockPoints ? `Unlock free at ${t.unlockPoints} points` + (t.canBuy ? ` or buy it for ${t.price} coins.` : '.') : `Buy it for ${t.price} coins.`) : null,
+      t.owned === false ? h('a', { class: 'btn block', href: '#/treasures', onclick: close }, 'Go to Treasures') : null,
+      h('button', { class: 'btn block alt', type: 'button', onclick: close }, 'Close')));
     ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
     document.body.append(ov);
+  }
+  // "Treasures" card for the Me page, under the badges: every treasure, the ones you own first. It fills in after the page shows.
+  function treasureCard() {
+    const body = h('div', { class: 'tre-tiles' });
+    const card = h('div', { class: 'card' }, h('h3', {}, 'Treasures'), body);
+    api('/treasures').then((r) => {
+      if (!r.items.length) { card.remove(); return; }
+      card.querySelector('h3').textContent = `Treasures (${r.owned} of ${r.items.length})`;
+      body.append(...r.items.map(treasureTile));
+      card.append(h('a', { class: 'btn small alt block', href: '#/treasures' }, 'Unlock or buy treasures'));
+    }).catch(() => card.remove());
+    return card;
   }
   async function viewTreasures() {
     const main = shell('me');
@@ -1785,10 +1807,8 @@
         const grid = h('div', { class: 'tre-grid' });
         for (const t of r.items) {
           const card = h('div', { class: 'tre-item r-' + t.rarity + (t.owned ? ' owned' : ' locked') });
-          if (t.owned) {
-            const art = h('button', { class: 'tre-art', type: 'button', 'aria-label': 'View ' + t.name, onclick: () => treasureViewer(t) }, treasureMedia(t));
-            card.append(art);
-          } else card.append(h('div', { class: 'tre-art tre-lock', 'aria-hidden': 'true' }, h('span', {}, '🔒')));
+          card.append(h('button', { class: 'tre-art', type: 'button', 'aria-label': 'View ' + t.name, onclick: () => treasureViewer(t) }, treasureMedia(t),
+            t.owned ? null : h('span', { class: 'tre-lockmark', 'aria-hidden': 'true' }, '🔒')));
           card.append(h('div', { class: 'tre-name' }, t.name), h('span', { class: 'tre-chip r-' + t.rarity }, RARITY_NAME[t.rarity] || 'Common'));
           if (t.blurb) card.append(h('div', { class: 'muted tre-blurb' }, t.blurb));
           if (t.owned) {
@@ -2946,6 +2966,7 @@
       h('div', { class: 'card' },
         h('h3', {}, `Badges (${me.badges.filter((b) => b.earned).length} of ${me.badges.length})`),
         badgeGrid(me.badges, false)),
+        treasureCard(null),
       h('div', { class: 'card' },
         h('h3', {}, 'Coins'),
         h('p', {}, `You have ${me.coins} coins. Coins pay for hints and skips.`),
@@ -3005,6 +3026,7 @@
             h('div', { class: 'stat' }, h('b', {}, String(p.levels['Slide Puzzle'])), h('span', {}, '🧩 Slide level')),
             h('div', { class: 'stat' }, h('b', {}, String(p.bestStreak)), h('span', {}, 'Best streak')))),
         p.badges.some((b) => b.earned) ? h('div', { class: 'card' }, h('h3', {}, 'Badges'), badgeGrid(p.badges, true)) : '',
+        p.treasures && p.treasures.length ? h('div', { class: 'card' }, h('h3', {}, `Treasures (${p.treasures.length})`), h('div', { class: 'tre-tiles' }, p.treasures.map((t) => treasureTile({ ...t, owned: true })))) : '',
         h('div', { class: 'card' },
           h('h3', {}, 'Challenges'),
           h('div', { class: 'stats' },
