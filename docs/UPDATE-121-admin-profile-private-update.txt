@@ -1,0 +1,12 @@
+UPDATE 121 - v2.66.2 - Admin profile is private
+
+- Nobody except the admin can open an admin's profile page (bio, badges, treasures, stats). Other players get the same "No player has that username" as for a name that does not exist. The admin still sees their own.
+- To see who is an admin: the ADMIN_USER variable on Railway, or content/admin.txt.
+
+How to change the admin name (there is no rename button, because the username is the account's identity):
+1. In the game, create a new account with the name you want.
+2. On Railway > your service > Variables, change ADMIN_USER to that new username (several names can be separated by commas) and let it redeploy. If you use content/admin.txt, change the name there instead.
+3. The old account becomes a normal player (you can keep playing on it or delete it from Settings).
+The new account starts fresh (coins, points, treasures are not moved).
+
+FILES: src/routes/profile.js, scripts/admin-test.js, package.json (2.66.2).

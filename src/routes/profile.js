@@ -44,7 +44,8 @@ module.exports = ({ route }) => {
   // Public view of any player. Never includes the password hash or private details.
   route('GET', '/api/players/:username', (ctx) => {
     const u = db.users[String(ctx.params.username || '').toLowerCase()];
-    if (!u) throw new HttpError(404, 'No player has that username.');
+    // An admin's profile (bio, achievements, treasures) is private: to everyone else it looks as if that player does not exist.
+    if (!u || (require('./admin').isAdmin(u) && ctx.user.id !== u.id)) throw new HttpError(404, 'No player has that username.');
     const { rank, players } = q.rankOf(u);
     return {
       player: {

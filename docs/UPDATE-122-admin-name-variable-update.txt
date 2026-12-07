@@ -1,0 +1,14 @@
+UPDATE 122 - v2.66.3 - Change the admin name from Railway
+
+Before: the admin list was the ADMIN_USER variable PLUS content/admin.txt, and admin.txt lives on the Railway volume (it is copied once and never overwritten), so it was hard to change.
+Now: if the ADMIN_USER variable is set, ONLY the names in it are admins and admin.txt is ignored. If it is not set, admin.txt is used as before.
+
+HOW TO CHANGE THE ADMIN NAME
+1. Push this update (so the new rule is live).
+2. In the game, create a new account with the name you want to be admin.
+3. Railway > your service > Variables > New Variable: name ADMIN_USER, value the new username (several names can be separated by commas). Railway redeploys by itself.
+4. Open /admin.html while logged in as the new account. The old account is now a normal player.
+To go back to using admin.txt, delete the ADMIN_USER variable.
+The new account starts fresh (coins, points and treasures are not moved).
+
+FILES: src/routes/admin.js, scripts/adminname-test.js (new), README.md, package.json (2.66.3).

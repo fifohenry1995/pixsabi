@@ -96,7 +96,7 @@ Any host that runs Node.js works (Render, Railway, Fly.io, a VPS).
 | `EMAIL_VERIFY` | Email confirmation of new accounts is on whenever `RESEND_API_KEY` and `MAIL_FROM` are set. Set `EMAIL_VERIFY=off` to switch it off. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Turns on forgot-password and email-confirmation emails (free account at resend.com, verify your domain). `MAIL_FROM` looks like `PixSabi <hello@yourdomain.com>`. Needs `PUBLIC_URL` too. |
 | `AUTH_LIMIT` | Optional. Sign-in/sign-up tries allowed per 10 minutes per visitor (default 25). |
-| `ADMIN_USER` | Admin usernames, separated by commas (an alternative to `content/admin.txt`). |
+| `ADMIN_USER` | Admin usernames, separated by commas. When set, ONLY these are admins and `content/admin.txt` is ignored. |
 
 3. **Persistent storage matters.** On Railway or Render, attach a disk/volume and set `DATA_DIR` to it: that single setting now keeps the database AND `content/` safe through redeploys (starter files are copied over once and never overwritten). Without `DATA_DIR`, keep `data/` and `content/` on a disk that survives deploys (players, profile photos, your puzzles, pictures, adverts and backups live there).
 3b. **Backups.** The Admin page has a Backup and restore section: download one file with all players and uploads every week. If the disk is lost, bring the game back online, register your admin account, and restore that file.

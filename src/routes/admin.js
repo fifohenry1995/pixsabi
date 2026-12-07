@@ -24,12 +24,14 @@ const SL = require('../slide');
 const crypto = require('crypto');
 const { hashPassword } = require('../util');
 
-// Who is an admin? Either the ADMIN_USER environment variable (several names separated by
-// commas) or the file content/admin.txt (one username per line). Names are not case sensitive.
+// Who is an admin? If the ADMIN_USER environment variable is set (on Railway: Variables), ONLY the names in it are admins
+// (several names separated by commas), and content/admin.txt is ignored. If it is not set, the file content/admin.txt
+// (one username per line) is used. Names are not case sensitive.
 const ADMIN_FILE = (process.env.ADMIN_FILE || path.join(require('../paths').CONTENT_DIR, 'admin.txt'));
 function adminNames() {
   const names = new Set();
   for (const n of String(process.env.ADMIN_USER || '').split(',')) if (n.trim()) names.add(n.trim().toLowerCase());
+  if (names.size) return names;
   try {
     for (const n of fs.readFileSync(ADMIN_FILE, 'utf8').split(/\r?\n/)) {
       const t = n.replace(/#.*$/, '').trim();

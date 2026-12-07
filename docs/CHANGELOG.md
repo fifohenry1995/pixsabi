@@ -1681,3 +1681,11 @@ FILES: see docs/UPDATE-119-treasures-update.txt (cache v97, package.json 2.66.0)
 UPDATE 120 - v2.66.1 - Treasures square 500x500, visible before owning, Treasures card under Badges on Me and profiles.
 
 FILES: see docs/UPDATE-120-treasures-square-and-profile-update.txt (cache v98).
+
+UPDATE 121 - v2.66.2 - Admin profile (bio, badges, treasures) hidden from everyone but the admin.
+
+FILES: see docs/UPDATE-121-admin-profile-private-update.txt.
+
+UPDATE 122 - v2.66.3 - ADMIN_USER variable (when set) is the only admin list; admin.txt ignored. How to change the admin name from Railway.
+
+FILES: see docs/UPDATE-122-admin-name-variable-update.txt.

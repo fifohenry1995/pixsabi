@@ -200,6 +200,10 @@ const img = (name) => path.join(tmp, 'images', name);
   assert.strictEqual((await fetch(base + '/ad/6')).status, 200, 'right-side pictures are served too');
   const sides = (await anon.call('GET', '/api/ads')).ads.map((a) => `${a.slot}:${a.side}`);
   assert.deepStrictEqual(sides, ['1:left', '2:left', '6:right']);
+  // an admin's profile (bio, achievements) is private: other players get "not found", the admin still sees their own
+  await ada.call('GET', '/api/players/' + encodeURIComponent(boss.name || 'boss'), undefined, 404);
+  assert.strictEqual((await boss.call('GET', '/api/players/' + encodeURIComponent(boss.name || 'boss'))).player.username.toLowerCase(), 'boss');
+  assert.strictEqual((await ada.call('GET', '/api/players/ada')).player.username.toLowerCase(), 'ada');
   await boss.call('PUT', '/api/admin/ads/7', { image: JPEG, link: '' });                                           // tall banners on the outer edges
   await boss.call('PUT', '/api/admin/ads/8', { image: JPEG, link: '' });
   const tall = (await anon.call('GET', '/api/ads')).ads.filter((a) => a.banner).map((a) => `${a.slot}:${a.side}`);
