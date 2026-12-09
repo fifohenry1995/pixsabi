@@ -1,0 +1,14 @@
+UPDATE 126 - v2.69.0 - Maze removed
+
+The Maze game (added in v2.67.0 and reworked in v2.68.0 and v2.68.1) has been taken out completely, at the owner's request. The game is back to exactly how it was at v2.66.3.
+
+After unzipping the update over your folder, DELETE these files (an update zip cannot delete files):
+  public/js/maze.js
+  public/css/maze.css
+  src/maze.js
+  src/routes/maze.js
+  scripts/maze-test.js
+  docs/UPDATE-123-maze-update.txt, docs/UPDATE-124-maze-birdseye-update.txt, docs/UPDATE-125-maze-richer-look-update.txt (optional, old notes)
+Or just unzip the FULL zip into a clean folder (keep your content/ folder).
+
+Players' saved maze progress is left in the database untouched and is simply never used. Nothing else changed.

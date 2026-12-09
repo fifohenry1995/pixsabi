@@ -1,0 +1,22 @@
+UPDATE 127 - v2.70.0 - QUIZ CATEGORIES
+
+WHAT'S NEW
+- Quiz section now opens on "Pick your interest": History, Bible, Science, Football, Food, Politics, World, Naija Culture.
+- Each category: Play solo (10 questions, timer per question, points for right answers + speed),
+  "Find a player to challenge" (quick match, two players, same questions),
+  and "Contest with friends" (code, up to 20 players, 10/20 questions, 15/20/30 seconds, optional public listing).
+- Each category has a "Top players this week" board (7 days).
+- Category points do NOT change global points, ranks or coins.
+- Limit: 20 category games per player per day.
+- Admin page > "Quiz categories": open/lock switch, add/rename/hide/delete categories,
+  paste many questions at once, add/edit/delete single questions.
+- Hosted quizzes by code keep their own separate lock ("Quiz by code").
+
+IMPORTANT
+- Feature is LOCKED until you tick "Quiz categories are open to players" in Admin.
+- 80 starter questions (content/trivia.json) - please check them before opening.
+- On Railway, content/trivia.json is copied to the volume only if missing; edit later in Admin.
+
+FILES: src/trivia.js, src/routes/trivia.js, src/quiz.js, src/routes/quiz.js, src/app.js, src/routes/auth.js,
+content/trivia.json, public/js/app.js, public/js/admin.js, public/css/style.css, public/css/admin.css,
+public/sw.js (cache v103), scripts/trivia-test.js, package.json (2.70.0), docs.

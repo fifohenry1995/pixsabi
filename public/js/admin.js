@@ -507,11 +507,100 @@
     sw.addEventListener('change', () => put(sw)); ev.addEventListener('change', () => put(ev));
     const add = h('button', { class: 'btn', type: 'button' }, 'Approve host');
     add.addEventListener('click', async () => { try { await api('/admin/quiz/hosts', { method: 'POST', body: { username: who.value.trim() } }); who.value = ''; load(); } catch (e) { toast(e.message, true); } });
-    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Quiz'),
+    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Quiz by code (hosted quizzes)'),
       h('label', { class: 'adm-check', for: 'quiz-open' }, sw, ' Quiz is open to players'), note,
       h('label', { class: 'adm-check', for: 'quiz-every' }, ev, ' Let every player host quizzes (leave off to approve hosts one by one)'), hostsEl,
       h('div', { class: 'adm-tools' }, who, add),
       h('p', { class: 'adm-hint' }, 'Quizzes made so far. "List" shows a quiz to everybody on the Quiz page; otherwise players need its code.'), recent);
+  }
+  // ---------- quiz categories: the question bank ----------
+  function triviaSection() {
+    const sw = h('input', { type: 'checkbox', id: 'tri-open' });
+    const note = h('p', { class: 'adm-hint' }, 'Loading...');
+    const pick = h('select', { 'aria-label': 'Category' });
+    const info = h('p', { class: 'adm-hint' });
+    const list = h('div', { class: 'stack' });
+    const catName = h('input', { type: 'text', maxlength: '24', placeholder: 'New category, e.g. Music', 'aria-label': 'Category name' });
+    const catEmoji = h('input', { type: 'text', maxlength: '4', placeholder: '🎵', 'aria-label': 'Emoji', class: 'adm-emoji' });
+    const bulk = h('textarea', { rows: '8', placeholder: 'Who wrote Things Fall Apart?\nA) Chinua Achebe *\nB) Wole Soyinka\nC) Ben Okri\nExplain: Published in 1958.\n\nNext question...', 'aria-label': 'Pasted questions' });
+    const qText = h('input', { type: 'text', maxlength: '220', placeholder: 'Question', 'aria-label': 'Question' });
+    const opts = [0, 1, 2, 3].map((i) => h('input', { type: 'text', maxlength: '90', placeholder: `Answer ${String.fromCharCode(65 + i)}${i > 1 ? ' (optional)' : ''}`, 'aria-label': `Answer ${String.fromCharCode(65 + i)}` }));
+    const right = h('select', { 'aria-label': 'Right answer' }, ['A', 'B', 'C', 'D'].map((l, i) => h('option', { value: String(i) }, `Right answer: ${l}`)));
+    const expl = h('input', { type: 'text', maxlength: '200', placeholder: 'Short explanation shown after answering (optional)', 'aria-label': 'Explanation' });
+    const save = h('button', { class: 'btn', type: 'button' }, 'Add question');
+    const cancel = h('button', { class: 'btn alt', type: 'button', hidden: true }, 'Cancel edit');
+    let data = null, editing = null;
+    const cur = () => (data ? data.categories.find((c) => c.id === pick.value) : null);
+    const clear = () => { editing = null; qText.value = ''; opts.forEach((o) => { o.value = ''; }); right.value = '0'; expl.value = ''; save.textContent = 'Add question'; cancel.hidden = true; };
+    const paint = () => {
+      sw.checked = data.open;
+      note.textContent = data.open ? 'Quiz categories are OPEN: players see the categories on the Quiz page.' : 'Quiz categories are LOCKED: players do not see them. Only you (the admin) can see and try them. Check the questions below first, then switch it on.';
+      const keep = pick.value;
+      pick.textContent = '';
+      data.categories.forEach((c) => pick.append(h('option', { value: c.id }, `${c.emoji} ${c.name} (${c.count} questions${c.hidden ? ', hidden' : ''})`)));
+      if (data.categories.some((c) => c.id === keep)) pick.value = keep;
+      paintList();
+    };
+    const paintList = () => {
+      const c = cur();
+      list.textContent = '';
+      if (!c) { info.textContent = 'Add a category first.'; return; }
+      info.textContent = c.count >= data.limits.minToPlay ? `${c.count} questions. Players can play this category.` : `${c.count} questions. Players need at least ${data.limits.minToPlay} to play it, so it shows as "Coming soon".`;
+      data.questions.filter((q) => q.cat === c.id).forEach((q) => list.append(h('div', { class: 'card stack' },
+        h('b', {}, q.q),
+        h('div', { class: 'adm-hint' }, q.options.map((o, i) => `${String.fromCharCode(65 + i)}) ${o}${i === q.answer ? ' ✔' : ''}`).join('   ')),
+        q.explain ? h('div', { class: 'adm-hint' }, q.explain) : null,
+        h('div', { class: 'row' },
+          h('button', { class: 'btn small alt', type: 'button', onclick: () => { editing = q.id; qText.value = q.q; opts.forEach((o, i) => { o.value = q.options[i] || ''; }); right.value = String(q.answer); expl.value = q.explain || ''; save.textContent = 'Save changes'; cancel.hidden = false; qText.scrollIntoView({ block: 'center' }); } }, 'Edit'),
+          h('button', { class: 'btn small alt', type: 'button', onclick: async () => { if (!confirm('Delete this question?')) return; try { await api(`/admin/trivia/questions/${q.id}`, { method: 'DELETE' }); if (editing === q.id) clear(); load(); } catch (e) { toast(e.message, true); } } }, 'Delete')))));
+    };
+    const load = () => api('/admin/trivia').then((r) => { data = r; paint(); }).catch(() => {});
+    load();
+    pick.addEventListener('change', () => { clear(); paintList(); });
+    sw.addEventListener('change', async () => { try { await api('/admin/trivia/settings', { method: 'PUT', body: { open: sw.checked } }); toast('Saved'); load(); } catch (e) { toast(e.message, true); sw.checked = !sw.checked; } });
+    const addCat = h('button', { class: 'btn', type: 'button' }, 'Add category');
+    addCat.addEventListener('click', async () => { try { const r = await api('/admin/trivia/categories', { method: 'POST', body: { name: catName.value, emoji: catEmoji.value } }); catName.value = ''; catEmoji.value = ''; await load(); pick.value = r.category.id; paintList(); } catch (e) { toast(e.message, true); } });
+    const rename = h('button', { class: 'btn small alt', type: 'button' }, 'Rename');
+    rename.addEventListener('click', async () => { const c = cur(); if (!c) return; const name = prompt('New name for this category:', c.name); if (!name) return; const emoji = prompt('Emoji for this category:', c.emoji) || c.emoji; try { await api(`/admin/trivia/categories/${c.id}`, { method: 'PUT', body: { name, emoji } }); load(); } catch (e) { toast(e.message, true); } });
+    const hide = h('button', { class: 'btn small alt', type: 'button' }, 'Hide / show');
+    hide.addEventListener('click', async () => { const c = cur(); if (!c) return; try { await api(`/admin/trivia/categories/${c.id}`, { method: 'PUT', body: { hidden: !c.hidden } }); toast(c.hidden ? 'Shown to players' : 'Hidden from players'); load(); } catch (e) { toast(e.message, true); } });
+    const del = h('button', { class: 'btn small alt', type: 'button' }, 'Delete category');
+    del.addEventListener('click', async () => { const c = cur(); if (!c) return; if (!confirm(`Delete "${c.name}" and all ${c.count} of its questions? Games already played keep their scores.`)) return; try { await api(`/admin/trivia/categories/${c.id}`, { method: 'DELETE' }); clear(); load(); } catch (e) { toast(e.message, true); } });
+    const addBulk = h('button', { class: 'btn', type: 'button' }, 'Add the pasted questions');
+    addBulk.addEventListener('click', async () => {
+      const c = cur(); if (!c) return;
+      try {
+        const r = await api(`/admin/trivia/categories/${c.id}/questions`, { method: 'POST', body: { text: bulk.value } });
+        toast(`${r.added} added${r.skipped ? `, ${r.skipped} already there` : ''}${r.problems.length ? `, ${r.problems.length} had a problem` : ''}`, r.problems.length > 0);
+        if (r.problems.length) alert(r.problems.slice(0, 15).join('\n'));
+        if (r.added && !r.problems.length) bulk.value = '';
+        load();
+      } catch (e) { toast(e.message, true); }
+    });
+    save.addEventListener('click', async () => {
+      const c = cur(); if (!c) return;
+      const o = opts.map((x) => x.value.trim()).filter(Boolean);
+      const rightText = opts[Number(right.value)].value.trim();
+      const answer = o.indexOf(rightText);
+      if (!rightText || answer < 0) { toast('The right answer box is empty.', true); return; }
+      const body = { q: qText.value, options: o, answer, explain: expl.value };
+      try {
+        if (editing) await api(`/admin/trivia/questions/${editing}`, { method: 'PUT', body });
+        else { const r = await api(`/admin/trivia/categories/${c.id}/questions`, { method: 'POST', body: { questions: [body] } }); if (r.problems.length) { toast(r.problems[0], true); return; } if (r.skipped) { toast('That question is already in this category.', true); return; } }
+        toast('Saved'); clear(); load();
+      } catch (e) { toast(e.message, true); }
+    });
+    cancel.addEventListener('click', clear);
+    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Quiz categories'),
+      h('p', { class: 'adm-hint' }, 'Players pick a category (History, Bible, Science, Football...) and play solo, start a contest with a code, or find an opponent. Everything here is the question bank.'),
+      h('label', { class: 'adm-check', for: 'tri-open' }, sw, ' Quiz categories are open to players'), note,
+      h('div', { class: 'adm-tools' }, catName, catEmoji, addCat),
+      h('div', { class: 'adm-tools' }, pick), h('div', { class: 'row' }, rename, hide, del), info,
+      h('h3', {}, 'Add many questions at once'),
+      h('p', { class: 'adm-hint' }, 'One question per block. The right answer ends with a star (*) or (correct). Leave a blank line between questions. An "Explain:" line is optional. Questions already in the category are skipped.'),
+      bulk, addBulk,
+      h('h3', {}, 'Add or edit one question'), qText, h('div', { class: 'stack' }, opts), right, expl, h('div', { class: 'row' }, save, cancel),
+      h('h3', {}, 'Questions in this category'), list);
   }
   // ---------- sponsored races ----------
   function sponsorSection() {
@@ -1472,6 +1561,7 @@
       fold('premium', premiumSection()),
       fold('entryfee', entryFeeSection()),
       fold('devices', devicesSection()),
+      fold('trivia', triviaSection()),
       fold('quiz', quizSection()),
       fold('wordsearch', wordSearchSection()),
       fold('watermark', watermarkSection()),

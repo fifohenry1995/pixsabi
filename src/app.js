@@ -405,6 +405,7 @@ require('./routes/alerts')({ route });
 require('./routes/announce')({ route });
 require('./routes/invites')({ route });
 require('./routes/quiz')({ route });
+require('./routes/trivia')({ route });
 require('./routes/social')({ route });
 require('./routes/devices')({ route });
 require('./routes/treasures')({ route });

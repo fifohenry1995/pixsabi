@@ -1468,7 +1468,7 @@
       .map(([c, x, y]) => `<rect x="${30 + x * 82}" y="${70 + y * 82}" width="76" height="76" rx="12" fill="${c}" opacity="${c === '#fff' ? '.9' : '.85'}"/>`).join('') +
     '<rect x="194" y="234" width="76" height="76" rx="12" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="8 8" opacity=".6"/><path d="M168 272h16m-6-6l6 6-6 6" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const WORLD_KEY = { Quiz: 'quiz', Naija: 'naija', Universal: 'universal', 'Word Search': 'wordsearch', 'Slide Puzzle': 'slide' };
-  const WORLD_TAG = { Quiz: 'Test your school, group or church.', Naija: 'Pictures from home. Guess the word.', Universal: 'Pictures from the whole world.', 'Word Search': 'Find the hidden words in the letters.', 'Slide Puzzle': 'Slide the pieces to rebuild the picture.' };
+  const WORLD_TAG = { Quiz: 'Pick a topic. Play, or challenge a friend.', Naija: 'Pictures from home. Guess the word.', Universal: 'Pictures from the whole world.', 'Word Search': 'Find the hidden words in the letters.', 'Slide Puzzle': 'Slide the pieces to rebuild the picture.' };
   function sceneEl(name, photo) {
     const d = h('div', { class: 'gp-scene', 'aria-hidden': 'true' });
     if (photo) d.style.backgroundImage = `url("${photo}")`;
@@ -1692,7 +1692,7 @@
       });
       slides.push({ name: WS_TAB, sub: ws.done ? (ws.empty ? 'Coming soon' : 'All done') : `Level ${ws.puzzle.level}`, pct: ws.done || !ws.puzzle.total ? null : ((ws.puzzle.level - 1) / ws.puzzle.total) * 100, cta: ws.done ? 'Open' : `Play ${WS_TAB}` });
       slides.push({ name: SL_TAB, sub: sl.done ? (sl.empty ? 'Coming soon' : 'All done') : `Level ${sl.puzzle.level}`, pct: sl.done || !sl.puzzle.total ? null : ((sl.puzzle.level - 1) / sl.puzzle.total) * 100, cta: sl.done ? 'Open' : `Play ${SL_TAB}` });
-      if (me.quizOpen || me.quizAdmin) slides.push({ name: 'Quiz', sub: me.quizOpen ? 'Enter a code' : 'Locked: only you see this', pct: null, cta: me.canHostQuiz ? 'Play or host' : 'Join a quiz', href: '#/quiz' });
+      if (me.quizOpen || me.triviaOpen || me.quizAdmin) slides.push({ name: 'Quiz', sub: me.triviaOpen ? 'Pick a category and play' : me.quizOpen ? 'Enter a code' : 'Locked: only you see this', pct: null, cta: me.triviaOpen ? 'Pick a category' : me.canHostQuiz ? 'Play or host' : 'Join a quiz', href: '#/quiz' });
       const carouselEl = gameCarousel(slides, photos, soloCategory, (name) => {
         if (name === 'Quiz') return;
         soloCategory = name; try { localStorage.setItem('ns_world', name); } catch { /* ignore */ }
@@ -3122,7 +3122,7 @@
   function quizList(items, empty, mark) {
     if (!items.length) return h('p', { class: 'muted' }, empty);
     return h('div', { class: 'quiz-list' }, items.map((q) => h('a', { class: 'quiz-item', href: `#/quiz/${q.code}` },
-      h('div', { class: 'grow' }, h('b', {}, q.title), h('div', { class: 'muted' }, [q.topic ? q.topic + ' · ' : '', `${q.count} questions · ${q.players} player${q.players === 1 ? '' : 's'}`, q.status === 'closed' ? ' · closed' : ''].join(''))),
+      h('div', { class: 'grow' }, h('b', {}, (q.emoji ? q.emoji + ' ' : '') + q.title), h('div', { class: 'muted' }, [q.kind === 'solo' ? 'Solo round · ' : q.kind === 'marathon' ? 'Marathon · ' : q.kind === 'match' ? 'Quick match · ' : q.kind === 'contest' ? 'Contest by ' + q.host + ' · ' : q.topic ? q.topic + ' · ' : '', (q.kind === 'marathon' ? '' : `${q.count} questions · `) + `${q.players} player${q.players === 1 ? '' : 's'}`, q.status === 'closed' ? ' · closed' : ''].join(''))),
       mark ? h('span', { class: 'quiz-mark' }, mark(q)) : h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›'))));
   }
 
@@ -3131,18 +3131,71 @@
     main.classList.add('stack');
     main.append(spinner());
     try {
-      const r = await api('/quiz');
+      const [r, tri] = await Promise.all([api('/quiz'), api('/trivia').catch(() => null)]);
       main.textContent = '';
-      const code = h('input', { type: 'text', maxlength: '6', autocomplete: 'off', autocapitalize: 'characters', placeholder: 'Enter quiz code', 'aria-label': 'Quiz code', class: 'quiz-code-in' });
+      const code = h('input', { type: 'text', maxlength: '6', autocomplete: 'off', autocapitalize: 'characters', placeholder: 'Enter code', 'aria-label': 'Quiz code', class: 'quiz-code-in' });
       const go = () => { const c = code.value.trim().toUpperCase(); if (c) location.hash = `#/quiz/${c}`; };
       code.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       main.append(h('div', { class: 'row' }, h('a', { class: 'btn alt small', href: '#/' }, '‹ Back'), h('h2', { class: 'grow' }, '🎯 Quiz')),
-        h('div', { class: 'card stack' }, h('p', { class: 'muted' }, 'Got a code from your school, group or church? Type it here.'), h('div', { class: 'row' }, code, h('button', { class: 'btn', type: 'button', onclick: go }, 'Join'))),
+        tri && tri.categories.length ? h('div', { class: 'card stack' }, h('h3', {}, 'Pick your interest'),
+          tri.open ? null : h('p', { class: 'muted' }, 'Locked: only you (the admin) can see this.'),
+          h('p', { class: 'muted' }, 'Play on your own, start a contest with friends, or find a player to challenge.'),
+          h('div', { class: 'tri-grid' }, tri.categories.map((c) => h('a', { class: 'tri-card' + (c.ready ? '' : ' soon'), href: `#/quiz/cat/${c.id}` },
+            h('span', { class: 'tri-emoji', 'aria-hidden': 'true' }, c.emoji), h('b', {}, c.name), h('span', { class: 'muted' }, c.ready ? `${c.count} questions` : 'Coming soon'))))) : null,
+        h('div', { class: 'card stack' }, h('p', { class: 'muted' }, 'Got a code from a friend, school, group or church? Type it here.'), h('div', { class: 'row' }, code, h('button', { class: 'btn', type: 'button', onclick: go }, 'Join'))),
         r.canHost ? h('a', { class: 'btn block big-play', href: '#/quiz/new' }, '＋ Make a quiz') : null,
         r.listed.length ? h('div', { class: 'card stack' }, h('h3', {}, 'Open to everyone'), quizList(r.listed, '')) : null,
         r.mine.length ? h('div', { class: 'card stack' }, h('h3', {}, 'Quizzes I made'), quizList(r.mine, '')) : null,
-        h('div', { class: 'card stack' }, h('h3', {}, 'Quizzes I played'), quizList(r.played, 'None yet. Enter a code above.', (q) => (q.myFinished ? `${q.myScore} pts` : 'Continue'))));
+        h('div', { class: 'card stack' }, h('h3', {}, 'Games I played'), quizList(r.played, 'None yet. Pick a category above.', (q) => (q.myFinished ? `${q.myScore} pts` : 'Continue'))));
     } catch (e) { main.textContent = ''; main.append(errorCard(e, () => viewQuizHub())); }
+  }
+
+  // One category: play solo, find an opponent, start a contest, see the open contests and the top players of the last 7 days.
+  async function viewTriviaCat(id) {
+    const main = shell('solo');
+    main.classList.add('stack');
+    main.append(spinner());
+    try {
+      const r = await api(`/trivia/${encodeURIComponent(id)}`);
+      main.textContent = '';
+      const c = r.category;
+      const post = async (what, body) => { try { return await api(`/trivia/${encodeURIComponent(id)}/${what}`, { method: 'POST', body }); } catch (e) { NS.toast(e.message, true); return null; } };
+      const count = h('select', { 'aria-label': 'Number of questions' }, r.counts.map((n) => h('option', { value: String(n), disabled: n > c.count }, `${n} questions`)));
+      const secs = h('select', { 'aria-label': 'Seconds per question' }, r.secs.map((n) => h('option', { value: String(n), selected: n === 20 }, `${n} seconds each`)));
+      const pub = h('input', { type: 'checkbox', id: 'tri-pub' });
+      const startSolo = async (n) => { const x = await post('solo', { count: n }); if (x) location.hash = `#/quiz/${x.code}/play`; };
+      const solo = h('button', { class: 'btn block big-play', type: 'button', disabled: !c.ready, onclick: () => startSolo(20) }, r.resume ? 'Continue my round' : `Play solo (${r.soloCount} questions)`);
+      const quick = !r.resume && r.soloCount > r.soloQuick ? h('button', { class: 'btn alt block', type: 'button', disabled: !c.ready, onclick: () => startSolo(r.soloQuick) }, `Quick round (${r.soloQuick} questions)`) : null;
+      const marathon = h('button', { class: 'btn block', type: 'button', disabled: !c.ready, onclick: async () => { const x = await post('marathon'); if (x) location.hash = `#/quiz/${x.code}/play`; } }, r.resumeMarathon ? '🏃 Continue my marathon' : '🏃 Marathon');
+      const match = h('button', { class: 'btn block', type: 'button', disabled: !c.ready, onclick: async () => {
+        const x = await post('match'); if (!x) return;
+        if (x.matched) NS.toast(`You are playing against ${x.opponent}. Same questions!`);
+        else if (!x.resumed) NS.toast('Nobody is waiting yet. Play now: your score is compared as soon as a player joins.');
+        location.hash = `#/quiz/${x.code}/play`;
+      } }, '⚔ Find a player to challenge');
+      const make = h('button', { class: 'btn block', type: 'button', disabled: !c.ready, onclick: async () => { const x = await post('contest', { count: Number(count.value), secs: Number(secs.value), pub: pub.checked }); if (x) location.hash = `#/quiz/${x.code}`; } }, 'Start a contest');
+      main.append(h('div', { class: 'row' }, h('a', { class: 'btn alt small', href: '#/quiz' }, '‹ Back'), h('h2', { class: 'grow' }, `${c.emoji} ${c.name}`)),
+        h('div', { class: 'card stack' },
+          c.ready ? null : h('p', { class: 'muted' }, 'We are still adding questions to this category. Try another one for now.'),
+          solo, quick, h('p', { class: 'muted center' }, `Your own round with a timer for each question. ${r.left} game${r.left === 1 ? '' : 's'} left today.`),
+          marathon, h('p', { class: 'muted center' }, `Keep going until you get ${r.lives} wrong. Questions you have not seen come first.`),
+          match, h('p', { class: 'muted center' }, 'You and one other player get the same questions. The higher score wins.')),
+        h('div', { class: 'card stack' }, h('h3', {}, 'Contest with friends'),
+          h('p', { class: 'muted' }, 'Everyone who joins with your code gets the same questions. Up to 20 players. Right answers and speed make the score.'),
+          h('div', { class: 'row' }, count, secs),
+          h('label', { class: 'adm-check', for: 'tri-pub' }, pub, ' Let anyone in this category join (show it below)'),
+          make),
+        r.contests.length ? h('div', { class: 'card stack' }, h('h3', {}, 'Open contests'), h('div', { class: 'quiz-list' }, r.contests.map((q) => h('a', { class: 'quiz-item', href: `#/quiz/${q.code}` },
+          h('div', { class: 'grow' }, h('b', {}, `${c.name} contest by ${q.host}`), h('div', { class: 'muted' }, `${q.count} questions · ${q.secs}s each · ${q.players} player${q.players === 1 ? '' : 's'}${q.full ? ' · full' : ''}`)),
+          h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›'))))) : null,
+        r.marathon && r.marathon.top.length ? h('div', { class: 'card stack' }, h('h3', {}, '🏃 Marathon: best runs this week'),
+          h('ol', { class: 'quiz-board' }, r.marathon.top.map((x) => h('li', { class: x.id === me.id ? 'me' : '' }, h('span', { class: 'quiz-rank' }, String(x.rank)), avatarEl(x.avatar, x.name, 'small'), h('b', { class: 'grow' }, x.name), h('span', {}, `${x.correct} right`), h('span', { class: 'muted' }, `${x.score} pts`)))),
+          r.marathon.mine && r.marathon.mine.rank > 10 ? h('p', { class: 'muted center' }, `You are number ${r.marathon.mine.rank} with ${r.marathon.mine.correct} right.`) : null) : null,
+        h('div', { class: 'card stack' }, h('h3', {}, 'Top players this week'),
+          r.board.top.length ? h('ol', { class: 'quiz-board' }, r.board.top.map((x) => h('li', { class: x.id === me.id ? 'me' : '' }, h('span', { class: 'quiz-rank' }, String(x.rank)), avatarEl(x.avatar, x.name, 'small'), h('b', { class: 'grow' }, x.name), h('span', {}, `${x.score} pts`), h('span', { class: 'muted' }, `${x.games} game${x.games === 1 ? '' : 's'}`))))
+            : h('p', { class: 'muted' }, 'Nobody has played this category in the last 7 days. Be the first!'),
+          r.board.mine && r.board.mine.rank > 10 ? h('p', { class: 'muted center' }, `You are number ${r.board.mine.rank} with ${r.board.mine.score} pts.`) : null));
+    } catch (e) { main.textContent = ''; main.append(errorCard(e, () => viewTriviaCat(id))); }
   }
 
   // Turn pasted text into questions. A question line, then answer lines; the right one ends with * or (correct).
@@ -3242,32 +3295,35 @@
       const r = await api(`/quiz/${code}`);
       main.textContent = '';
       const link = quizLink(r.code);
-      const msg = `Join my quiz "${r.title}" on PixSabi. Code: ${r.code}\n${link}`;
+      const hosted = r.kind === 'hosted', marathon = r.kind === 'marathon', solo = r.kind === 'solo' || marathon;
+      const msg = hosted ? `Join my quiz "${r.title}" on PixSabi. Code: ${r.code}\n${link}` : `Join my ${r.category} ${r.kind === 'match' ? 'match' : 'contest'} on PixSabi. Same questions for everyone. Code: ${r.code}\n${link}`;
       const m = r.mine;
       const pill = (t) => h('span', { class: 'gp-pill' }, t);
-      main.append(quizHead(r.title),
+      main.append(quizHead((r.emoji ? r.emoji + ' ' : '') + r.title, r.categoryId ? `#/quiz/cat/${r.categoryId}` : '#/quiz'),
         h('div', { class: 'card stack center' },
-          h('div', { class: 'quiz-codebox' }, h('span', { class: 'muted' }, 'Code'), h('b', { class: 'quiz-code' }, r.code)),
-          h('div', { class: 'muted' }, [r.topic ? r.topic + ' · ' : '', `${r.count} questions · ${r.secs}s each · by ${r.host}`].join('')),
+          solo ? null : h('div', { class: 'quiz-codebox' }, h('span', { class: 'muted' }, 'Code'), h('b', { class: 'quiz-code' }, r.code)),
+          h('div', { class: 'muted' }, marathon ? `Ends after ${r.lives || 3} wrong answers · ${r.secs}s each` : [hosted && r.topic ? r.topic + ' · ' : '', `${r.count} questions · ${r.secs}s each` + (hosted || r.kind === 'contest' ? ` · by ${r.host}` : '')].join('')),
+          r.kind === 'match' && r.players < 2 ? h('p', { class: 'muted' }, 'Waiting for an opponent. Play now: your score is compared as soon as someone joins.') : null,
           h('div', { class: 'row center' }, pill(`${r.players} started`), pill(`${r.finished} finished`), pill(r.status === 'closed' ? 'Closed' : r.closesAt ? `Closes ${quizWhen(r.closesAt)}` : 'Open')),
-          m.finished ? h('div', { class: 'quiz-done' }, h('b', {}, `You scored ${m.score}`), h('div', { class: 'muted' }, `${m.correct} of ${r.count} right · rank ${m.rank} · ${quizSecs(m.ms)}`))
+          m.finished ? h('div', { class: 'quiz-done' }, h('b', {}, `You scored ${m.score}`), h('div', { class: 'muted' }, marathon ? `${m.correct} right in a row of ${m.answered} · rank ${m.rank} · ${quizSecs(m.ms)}` : `${m.correct} of ${r.count} right · rank ${m.rank} · ${quizSecs(m.ms)}`))
             : r.status === 'closed' ? h('p', { class: 'muted' }, 'This quiz is closed.')
-              : h('a', { class: 'btn block big-play', href: `#/quiz/${r.code}/play` }, m.started ? `Continue (question ${m.answered + 1})` : 'Start the quiz'),
-          h('div', { class: 'row' },
+              : h('a', { class: 'btn block big-play', href: `#/quiz/${r.code}/play` }, m.started ? `Continue (question ${m.answered + 1})` : marathon ? 'Start my marathon' : solo ? 'Start my round' : 'Start the quiz'),
+          m.finished && r.categoryId ? h('a', { class: 'btn alt block', href: `#/quiz/cat/${r.categoryId}` }, `More ${r.category}`) : null,
+          solo ? null : h('div', { class: 'row' },
             h('a', { class: 'btn wa grow', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(msg) }, 'Share on WhatsApp'),
             h('button', { class: 'btn alt grow', type: 'button', onclick: () => copyText(msg) }, 'Copy link'))),
-        r.isHost ? (() => {
+        r.isHost && !solo ? (() => {
           const bar = h('div', { class: 'card stack' }, h('h3', {}, 'Host controls'), h('div', { class: 'row quiz-tools' },
-            h('a', { class: 'btn alt', href: `#/quiz/${r.code}/edit` }, 'Edit'),
-            h('a', { class: 'btn alt', href: `#/quiz/${r.code}/results` }, 'Results'),
-            h('button', { class: 'btn alt', type: 'button', onclick: async () => { try { downloadQuizReport(await api(`/quiz/${r.code}/results`)); } catch (e) { NS.toast(e.message, true); } } }, '⬇ Report sheet'),
+            hosted ? h('a', { class: 'btn alt', href: `#/quiz/${r.code}/edit` }, 'Edit') : null,
+            hosted ? h('a', { class: 'btn alt', href: `#/quiz/${r.code}/results` }, 'Results') : null,
+            hosted ? h('button', { class: 'btn alt', type: 'button', onclick: async () => { try { downloadQuizReport(await api(`/quiz/${r.code}/results`)); } catch (e) { NS.toast(e.message, true); } } }, '⬇ Report sheet') : null,
             h('button', { class: 'btn alt', type: 'button', onclick: async () => { try { await api(`/quiz/${r.code}/status`, { method: 'POST', body: { status: r.status === 'closed' ? 'open' : 'closed' } }); viewQuizRoom(code); } catch (e) { NS.toast(e.message, true); } } }, r.status === 'closed' ? 'Reopen' : 'Close'),
-            r.canList ? h('button', { class: 'btn alt', type: 'button', onclick: async () => { try { await api(`/admin/quiz/${r.code}/listed`, { method: 'POST', body: { listed: !r.listed } }); NS.toast(r.listed ? 'Removed from the public list' : 'Added to the public list'); viewQuizRoom(code); } catch (e) { NS.toast(e.message, true); } } }, r.listed ? 'Unlist' : 'List publicly') : null,
-            h('button', { class: 'btn alt danger', type: 'button', onclick: async () => { if (!confirm('Delete this quiz and all its scores?')) return; try { await api(`/quiz/${r.code}`, { method: 'DELETE' }); location.hash = '#/quiz'; } catch (e) { NS.toast(e.message, true); } } }, 'Delete')));
+            r.canList && hosted ? h('button', { class: 'btn alt', type: 'button', onclick: async () => { try { await api(`/admin/quiz/${r.code}/listed`, { method: 'POST', body: { listed: !r.listed } }); NS.toast(r.listed ? 'Removed from the public list' : 'Added to the public list'); viewQuizRoom(code); } catch (e) { NS.toast(e.message, true); } } }, r.listed ? 'Unlist' : 'List publicly') : null,
+            h('button', { class: 'btn alt danger', type: 'button', onclick: async () => { if (!confirm('Delete this quiz and all its scores?')) return; try { await api(`/quiz/${r.code}`, { method: 'DELETE' }); location.hash = r.categoryId ? `#/quiz/cat/${r.categoryId}` : '#/quiz'; } catch (e) { NS.toast(e.message, true); } } }, 'Delete')));
           return bar;
         })() : null,
         h('div', { class: 'card stack' }, h('h3', {}, 'Leaderboard'),
-          r.leaderboard.length ? h('ol', { class: 'quiz-board' }, r.leaderboard.map((x) => h('li', { class: x.id === me.id ? 'me' : '' }, h('span', { class: 'quiz-rank' }, String(x.rank)), avatarEl(x.avatar, x.name, 'small'), h('b', { class: 'grow' }, x.name), h('span', {}, `${x.score} pts`), h('span', { class: 'muted' }, `${x.correct}/${r.count}`))))
+          r.leaderboard.length ? h('ol', { class: 'quiz-board' }, r.leaderboard.map((x) => h('li', { class: x.id === me.id ? 'me' : '' }, h('span', { class: 'quiz-rank' }, String(x.rank)), avatarEl(x.avatar, x.name, 'small'), h('b', { class: 'grow' }, x.name), h('span', {}, `${x.score} pts`), h('span', { class: 'muted' }, marathon ? `${x.correct} right` : `${x.correct}/${r.count}`))))
             : h('p', { class: 'muted' }, 'Nobody has finished yet.')));
     } catch (e) { main.textContent = ''; main.append(errorCard(e, () => viewQuizRoom(code))); }
   }
@@ -3288,7 +3344,7 @@
       const bar = h('i'); const barWrap = h('div', { class: 'quiz-timer' }, bar);
       const left = h('span', { class: 'quiz-left' });
       const note = h('div', { class: 'quiz-note', 'aria-live': 'polite' });
-      const next = h('button', { class: 'btn block big-play', type: 'button', hidden: true }, q.idx + 1 >= q.total ? 'See my score' : 'Next question');
+      const next = h('button', { class: 'btn block big-play', type: 'button', hidden: true }, q.total && q.idx + 1 >= q.total ? 'See my score' : 'Next question');
       let done = false;
       const btns = q.options.map((o, i) => h('button', { class: 'quiz-opt-btn', type: 'button', onclick: () => send(i) }, h('span', { class: 'quiz-letter' }, String.fromCharCode(65 + i)), o));
       const send = async (idx) => {
@@ -3299,13 +3355,14 @@
           if (idx >= 0) btns[idx].classList.add(a.ok ? 'right' : 'wrong');
           btns[a.correctIndex].classList.add('right');
           if (NS.sound) NS.sound.play(a.ok ? 'correct' : 'wrong');
-          note.textContent = (idx < 0 ? 'Time up! ' : a.ok ? `Correct! +${a.points}. ` : 'Not quite. ') + (a.explain || '');
+          note.textContent = (idx < 0 ? 'Time up! ' : a.ok ? `Correct! +${a.points}. ` : 'Not quite. ') + (a.explain || '') + (a.done && a.lives === 0 ? ' That was your last life. Marathon over!' : '');
+          if (a.done) next.textContent = 'See my score';
           next.hidden = false;
           next.onclick = () => { if (a.done) location.hash = `#/quiz/${code}`; else load(); };
           next.focus();
         } catch (e) { note.textContent = e.message; next.hidden = false; next.textContent = 'Reload'; next.onclick = load; }
       };
-      main.append(h('div', { class: 'row' }, h('b', { class: 'grow' }, `Question ${q.idx + 1} of ${q.total}`), h('span', { class: 'quiz-score' }, `⭐ ${q.score}`), left),
+      main.append(h('div', { class: 'row' }, h('b', { class: 'grow' }, q.marathon ? `Question ${q.idx + 1} · ${'❤️'.repeat(q.lives)}${'🖤'.repeat(Math.max(0, 3 - q.lives))}` : `Question ${q.idx + 1} of ${q.total}`), h('span', { class: 'quiz-score' }, `⭐ ${q.score}`), left),
         barWrap, h('div', { class: 'card quiz-question' }, h('h3', {}, q.q)), h('div', { class: 'quiz-opts' }, btns), note, next);
       const end = Date.now() + q.remainingMs, total = q.secs * 1000;
       const tick = () => {
@@ -3354,6 +3411,7 @@
   }
 
   function viewQuiz(parts) {
+    if (parts[1] === 'cat' && parts[2]) return viewTriviaCat(parts[2]);
     const code = (parts[1] || '').toUpperCase();
     if (!code) return viewQuizHub();
     if (code === 'NEW') return viewQuizEditor(null);

@@ -1689,3 +1689,27 @@ FILES: see docs/UPDATE-121-admin-profile-private-update.txt.
 UPDATE 122 - v2.66.3 - ADMIN_USER variable (when set) is the only admin list; admin.txt ignored. How to change the admin name from Railway.
 
 FILES: see docs/UPDATE-122-admin-name-variable-update.txt.
+
+UPDATE 123 - v2.67.0 - Maze: first-person 3D maze game that remembers where you stand; levels 5x5 to 22x22; points and coins.
+
+FILES: see docs/UPDATE-123-maze-update.txt (cache v99).
+
+UPDATE 124 - v2.68.0 - Maze redone as a bird's-eye 3D maze (stone, brick and round hedge mazes); every third level is round.
+
+FILES: see docs/UPDATE-124-maze-birdseye-update.txt (cache v100).
+
+UPDATE 125 - v2.68.1 - Maze: start outside through a START gate and finish outside through an EXIT gate (no gold light); richer look (shadows, bushy hedges, stone, trees, fountain), bigger walking person.
+
+FILES: see docs/UPDATE-125-maze-richer-look-update.txt (cache v101).
+
+UPDATE 126 - v2.69.0 - Maze removed; game back to v2.66.3 (cache v102).
+
+FILES: see docs/UPDATE-126-maze-removed-update.txt
+
+UPDATE 127 - v2.70.0 - Quiz categories (History, Bible, Science, Football, Food, Politics, World, Naija Culture): solo rounds, quick match, code contests, weekly boards per category. Locked until admin opens it.
+
+FILES: see docs/UPDATE-127-quiz-categories-update.txt (cache v103)
+
+UPDATE 128 - v2.71.0 - Quiz categories: 20-question solo by default, no repeat questions until a category is used up, Marathon mode (3 lives).
+
+FILES: see docs/UPDATE-128-marathon-and-no-repeats-update.txt (cache v104)

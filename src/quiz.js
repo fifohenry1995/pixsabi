@@ -21,6 +21,14 @@ sql.exec(`
   CREATE INDEX IF NOT EXISTS quiz_plays_user ON quiz_plays (user_id, started_at);
 `);
 
+// Category rounds and contests are stored here too: kind is 'hosted' (a host's own quiz), 'solo' (one player's round), 'contest' (a code contest) or 'match' (two players).
+{
+  const have = new Set(sql.prepare('PRAGMA table_info(quizzes)').all().map((c) => c.name));
+  if (!have.has('kind')) sql.exec("ALTER TABLE quizzes ADD COLUMN kind TEXT NOT NULL DEFAULT 'hosted'");
+  if (!have.has('category')) sql.exec("ALTER TABLE quizzes ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+  sql.exec('CREATE INDEX IF NOT EXISTS quizzes_cat ON quizzes (category, kind, created_at)');
+}
+
 // ---- limits ----
 const LIMITS = { title: 60, topic: 40, question: 220, option: 90, explain: 200, minQ: 3, maxQ: 50, minOpt: 2, maxOpt: 4, minSecs: 8, maxSecs: 90, maxHosted: 30, perDay: 10 };
 const BASE = 100, BONUS = 50, GRACE_MS = 2000;
@@ -84,7 +92,14 @@ function orderFor(code, userId, idx, n) {
 // Points for a right answer: 100, plus up to 50 for answering quickly.
 const pointsFor = (ms, secs) => BASE + Math.round(BONUS * Math.max(0, 1 - ms / (secs * 1000)));
 
+// Store a new quiz row (used by hosted quizzes and by the category games).
+function createRow({ host, title, topic = '', secs, questions, listed = 0, kind = 'hosted', category = '', closesAt = 0 }) {
+  const code = newCode();
+  sql.prepare('INSERT INTO quizzes (code, host_id, title, topic, secs, questions, listed, status, closes_at, created_at, kind, category) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(code, host, title, topic, secs, JSON.stringify(questions), listed ? 1 : 0, 'open', closesAt, Date.now(), kind, category);
+  return code;
+}
 const rowOf = (code) => sql.prepare('SELECT * FROM quizzes WHERE code = ?').get(String(code || '').toUpperCase()) || null;
 const parseQ = (row) => JSON.parse(row.questions);
 
-module.exports = { LIMITS, GRACE_MS, isOpen, settings, setSettings, setHost, canHost, clean, cleanQuestions, newCode, orderFor, pointsFor, rowOf, parseQ };
+module.exports = { LIMITS, GRACE_MS, isOpen, settings, setSettings, setHost, canHost, clean, cleanQuestions, newCode, createRow, orderFor, pointsFor, rowOf, parseQ };

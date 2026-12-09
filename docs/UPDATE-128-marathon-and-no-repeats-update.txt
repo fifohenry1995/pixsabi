@@ -1,0 +1,15 @@
+UPDATE 128 - v2.71.0 - MARATHON, NO REPEATS, 20-QUESTION SOLO
+
+- Solo rounds are now 20 questions by default (a "Quick round (10 questions)" button is under it).
+  A category with fewer than 20 questions plays all it has. A 20-question round counts as ONE game of the 20 a day.
+- No repeats: each player gets questions they have not seen yet first (solo, marathon, contests, quick match).
+  Only when a player has been through the whole category do old questions come back.
+- NEW Marathon: questions keep coming (up to 100) until the player gets 3 wrong or runs out of time 3 times. 3 hearts shown.
+  One marathon = one game of the day. Resumes if left. Own board "Marathon: best runs this week" (most right answers).
+  Marathon points do not go on the normal weekly board and never change global points, ranks or coins.
+- Quick match stays 10 questions.
+
+NOTE: the starter bank has 10 questions per category, so every category plays 10 until you add more in Admin.
+
+FILES: src/trivia.js, src/routes/trivia.js, src/routes/quiz.js, public/js/app.js, public/sw.js (cache v104),
+scripts/trivia-test.js (12 checks), package.json (2.71.0), docs.

@@ -15,21 +15,25 @@
 const { db, sql, avatarUrl } = require('../db');
 const { HttpError } = require('../util');
 const Quiz = require('../quiz');
+const Trivia = require('../trivia');
 const L = Quiz.LIMITS;
 
 const isAdmin = (u) => require('../routes/admin').isAdmin(u);
 const nameOf = (id) => (db.users[id] ? db.users[id].username : 'Player');
 const DAY = 86400000;
 
-function guard(ctx) {
-  if (!Quiz.isOpen() && !isAdmin(ctx.user)) throw new HttpError(404, 'Not found.');
+// The hosted-quiz section and the category games are locked separately; a category round or contest only needs the category games open.
+function guard(ctx, row) {
+  if (isAdmin(ctx.user)) return;
+  if (row && row.kind !== 'hosted' ? Trivia.isOpen() : Quiz.isOpen()) return;
+  throw new HttpError(404, 'Not found.');
 }
 function needAdmin(ctx) { if (!isAdmin(ctx.user)) throw new HttpError(404, 'Not found.'); }
 
 function load(ctx, mustHost) {
-  guard(ctx);
   const row = Quiz.rowOf(ctx.params.code);
-  if (!row) throw new HttpError(404, 'No quiz has that code.');
+  if (!row) { guard(ctx, null); throw new HttpError(404, 'No quiz has that code.'); }
+  guard(ctx, row);
   const host = row.host_id === ctx.user.id || isAdmin(ctx.user);
   if (mustHost && !host) throw new HttpError(403, 'Only the host can do that.');
   return { row, host };
@@ -54,7 +58,7 @@ function summary(row, ctx) {
   const closed = isClosed(row);
   const p = sql.prepare('SELECT * FROM quiz_plays WHERE code = ? AND user_id = ?').get(row.code, ctx.user.id);
   return {
-    code: row.code, title: row.title, topic: row.topic, host: nameOf(row.host_id), count: qs.length, secs: row.secs,
+    code: row.code, title: row.title, topic: row.topic, kind: row.kind, categoryId: row.category, category: (Trivia.catOf(row.category) || {}).name || '', emoji: (Trivia.catOf(row.category) || {}).emoji || '', host: nameOf(row.host_id), count: qs.length, secs: row.secs,
     status: closed ? 'closed' : 'open', manuallyClosed: row.status !== 'open', closesAt: row.closes_at || 0, listed: !!row.listed, createdAt: row.created_at,
     players: c.n || 0, finished: c.f || 0,
     mine: p ? { started: true, finished: !!p.finished_at, answered: p.cur, score: p.score, correct: p.correct, ms: p.total_ms, rank: p.finished_at ? myRank(row.code, ctx.user.id) : 0 } : { started: false },
@@ -84,19 +88,21 @@ function needQuestions(raw) {
 
 module.exports = ({ route }) => {
   route('GET', '/api/quiz', (ctx) => {
-    guard(ctx);
+    const admin = isAdmin(ctx.user), quizOpen = Quiz.isOpen() || admin;
+    if (!quizOpen && !Trivia.isOpen()) throw new HttpError(404, 'Not found.');
     const now = Date.now(), uid = ctx.user.id;
-    const brief = (r) => ({ code: r.code, title: r.title, topic: r.topic, host: nameOf(r.host_id), count: parseQ(r).length, status: isClosed(r, now) ? 'closed' : 'open', closesAt: r.closes_at || 0, players: countOf(r.code).n || 0, listed: !!r.listed });
     const parseQ = Quiz.parseQ;
-    const listed = sql.prepare("SELECT * FROM quizzes WHERE listed = 1 AND status = 'open' AND (closes_at = 0 OR closes_at > ?) ORDER BY created_at DESC LIMIT 30").all(now).map(brief);
-    const mine = sql.prepare('SELECT * FROM quizzes WHERE host_id = ? ORDER BY created_at DESC LIMIT 50').all(uid).map(brief);
-    const played = sql.prepare('SELECT q.*, p.score AS my_score, p.finished_at AS my_fin FROM quiz_plays p JOIN quizzes q ON q.code = p.code WHERE p.user_id = ? ORDER BY p.started_at DESC LIMIT 30').all(uid)
+    const brief = (r) => ({ code: r.code, title: r.title, topic: r.topic, kind: r.kind, categoryId: r.category, category: (Trivia.catOf(r.category) || {}).name || '', emoji: (Trivia.catOf(r.category) || {}).emoji || '', host: nameOf(r.host_id), count: parseQ(r).length, status: isClosed(r, now) ? 'closed' : 'open', closesAt: r.closes_at || 0, players: countOf(r.code).n || 0, listed: !!r.listed });
+    const listed = quizOpen ? sql.prepare("SELECT * FROM quizzes WHERE kind = 'hosted' AND listed = 1 AND status = 'open' AND (closes_at = 0 OR closes_at > ?) ORDER BY created_at DESC LIMIT 30").all(now).map(brief) : [];
+    const mine = quizOpen ? sql.prepare("SELECT * FROM quizzes WHERE kind = 'hosted' AND host_id = ? ORDER BY created_at DESC LIMIT 50").all(uid).map(brief) : [];
+    const played = sql.prepare('SELECT q.*, p.score AS my_score, p.finished_at AS my_fin FROM quiz_plays p JOIN quizzes q ON q.code = p.code WHERE p.user_id = ? ORDER BY p.started_at DESC LIMIT 60').all(uid)
+      .filter((r) => (r.kind === 'hosted' ? quizOpen : Trivia.isOpen() || admin)).slice(0, 30)
       .map((r) => ({ ...brief(r), myScore: r.my_score, myFinished: !!r.my_fin }));
-    return { canHost: Quiz.canHost(ctx.user, isAdmin(ctx.user)), limits: L, listed, mine, played };
+    return { quizOpen, canHost: quizOpen && Quiz.canHost(ctx.user, admin), limits: L, listed, mine, played };
   }, { auth: true });
 
   route('POST', '/api/quiz', (ctx) => {
-    guard(ctx);
+    guard(ctx, null);
     const admin = isAdmin(ctx.user);
     if (!Quiz.canHost(ctx.user, admin)) throw new HttpError(403, 'You are not set up to host quizzes yet. Ask the PixSabi team.');
     const b = ctx.body || {};
@@ -104,8 +110,8 @@ module.exports = ({ route }) => {
     const questions = needQuestions(b.questions);
     const now = Date.now();
     if (!admin) {
-      if (sql.prepare('SELECT COUNT(*) n FROM quizzes WHERE host_id = ?').get(ctx.user.id).n >= L.maxHosted) throw new HttpError(400, `You can keep up to ${L.maxHosted} quizzes. Delete an old one first.`);
-      if (sql.prepare('SELECT COUNT(*) n FROM quizzes WHERE host_id = ? AND created_at > ?').get(ctx.user.id, now - DAY).n >= L.perDay) throw new HttpError(429, `You can make ${L.perDay} quizzes a day. Try again tomorrow.`);
+      if (sql.prepare("SELECT COUNT(*) n FROM quizzes WHERE kind = 'hosted' AND host_id = ?").get(ctx.user.id).n >= L.maxHosted) throw new HttpError(400, `You can keep up to ${L.maxHosted} quizzes. Delete an old one first.`);
+      if (sql.prepare("SELECT COUNT(*) n FROM quizzes WHERE kind = 'hosted' AND host_id = ? AND created_at > ?").get(ctx.user.id, now - DAY).n >= L.perDay) throw new HttpError(429, `You can make ${L.perDay} quizzes a day. Try again tomorrow.`);
     }
     const code = Quiz.newCode();
     sql.prepare('INSERT INTO quizzes (code, host_id, title, topic, secs, questions, listed, status, closes_at, created_at) VALUES (?,?,?,?,?,?,0,?,?,?)')
@@ -116,12 +122,13 @@ module.exports = ({ route }) => {
   route('GET', '/api/quiz/:code', (ctx) => {
     const { row, host } = load(ctx, false);
     const out = { ...summary(row, ctx), isHost: host, leaderboard: board(row.code) };
-    if (host) { out.questions = Quiz.parseQ(row); out.editable = !countOf(row.code).n; out.canList = isAdmin(ctx.user); }
+    if (host && row.kind === 'hosted') { out.questions = Quiz.parseQ(row); out.editable = !countOf(row.code).n; out.canList = isAdmin(ctx.user); }
     return out;
   }, { auth: true });
 
   route('PUT', '/api/quiz/:code', (ctx) => {
     const { row } = load(ctx, true);
+    if (row.kind !== 'hosted') throw new HttpError(400, 'The questions in a category game are picked for you and cannot be edited.');
     const b = ctx.body || {};
     const meta = cleanMeta({ ...b, secs: b.secs === undefined ? row.secs : b.secs });
     const played = countOf(row.code).n > 0;
@@ -153,11 +160,13 @@ module.exports = ({ route }) => {
   }, { auth: true });
 
   // ---- playing ----
+  const wrongOf = (p) => { let r; try { r = JSON.parse(p.results); } catch { r = []; } return r.filter((x) => !x.ok).length; };
   const view = (row, p, qs, now) => {
     const i = p.cur, item = qs[i];
     const order = Quiz.orderFor(row.code, p.user_id, i, item.options.length);
     const total = row.secs * 1000;
-    return { idx: i, total: qs.length, q: item.q, options: order.map((k) => item.options[k]), secs: row.secs, remainingMs: Math.max(0, total - (now - p.served_at)), score: p.score };
+    const marathon = row.kind === 'marathon';
+    return { idx: i, total: marathon ? 0 : qs.length, ...(marathon ? { marathon: true, lives: Math.max(0, Trivia.L.marathonLives - wrongOf(p)) } : {}), q: item.q, options: order.map((k) => item.options[k]), secs: row.secs, remainingMs: Math.max(0, total - (now - p.served_at)), score: p.score };
   };
 
   route('GET', '/api/quiz/:code/play', (ctx) => {
@@ -167,6 +176,9 @@ module.exports = ({ route }) => {
     let p = sql.prepare('SELECT * FROM quiz_plays WHERE code = ? AND user_id = ?').get(row.code, uid);
     if (!p) {
       if (isClosed(row, now)) throw new HttpError(403, 'This quiz is closed.');
+      if ((row.kind === 'solo' || row.kind === 'marathon') && row.host_id !== uid) throw new HttpError(403, 'This round belongs to another player.');
+      const cap = row.kind === 'match' ? 2 : row.kind === 'contest' ? Trivia.L.contestMax : 0;
+      if (cap && (countOf(row.code).n || 0) >= cap) throw new HttpError(403, row.kind === 'match' ? 'This match already has two players.' : `This contest is full (${cap} players).`);
       sql.prepare('INSERT INTO quiz_plays (code, user_id, started_at) VALUES (?,?,?)').run(row.code, uid, now);
       p = sql.prepare('SELECT * FROM quiz_plays WHERE code = ? AND user_id = ?').get(row.code, uid);
     }
@@ -199,18 +211,22 @@ module.exports = ({ route }) => {
     const pts = ok ? Quiz.pointsFor(ms, row.secs) : 0;
     let results; try { results = JSON.parse(p.results); } catch { results = []; }
     results.push({ a: picked, ok, ms });
-    const cur = p.cur + 1, done = cur >= qs.length;
+    const cur = p.cur + 1;
+    const wrong = results.filter((x) => !x.ok).length;
+    const done = cur >= qs.length || (row.kind === 'marathon' && wrong >= Trivia.L.marathonLives);
     sql.prepare('UPDATE quiz_plays SET cur = ?, served_at = NULL, results = ?, score = score + ?, correct = correct + ?, total_ms = total_ms + ?, finished_at = ? WHERE code = ? AND user_id = ?')
       .run(cur, JSON.stringify(results), pts, ok ? 1 : 0, ms, done ? now : null, row.code, uid);
     const after = sql.prepare('SELECT score, correct, total_ms FROM quiz_plays WHERE code = ? AND user_id = ?').get(row.code, uid);
     return {
       ok, points: pts, correctIndex: order.indexOf(item.answer), explain: item.explain || '', score: after.score, correct: after.correct, done,
+      ...(row.kind === 'marathon' ? { lives: Math.max(0, Trivia.L.marathonLives - wrong) } : {}),
       ...(done ? { total: qs.length, ms: after.total_ms, rank: myRank(row.code, uid) } : {}),
     };
   }, { auth: true });
 
   route('GET', '/api/quiz/:code/results', (ctx) => {
     const { row } = load(ctx, true);
+    if (row.kind !== 'hosted') throw new HttpError(400, 'Category games show their results on the leaderboard.');
     const qs = Quiz.parseQ(row);
     const rows = sql.prepare('SELECT * FROM quiz_plays WHERE code = ? ORDER BY finished_at IS NULL, score DESC, total_ms ASC').all(row.code);
     const perQ = qs.map(() => ({ right: 0, seen: 0 }));

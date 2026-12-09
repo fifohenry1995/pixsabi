@@ -3,6 +3,7 @@
 .adm h1 { font-family: var(--serif); color: var(--gold); margin: 0; font-size: 1.6rem; }
 .adm-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .adm-top a { color: var(--lav); font-weight: 700; }
+.adm-emoji { max-width: 5em; text-align: center; }
 .adm-tools { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
 @media (min-width: 620px) { .adm-tools { grid-template-columns: 1fr 200px auto; align-items: end; } }
 .adm-summary { color: var(--muted); margin: 4px 0 12px; }

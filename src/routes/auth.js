@@ -61,6 +61,7 @@ function publicUser(u) {
     entryFeeOpen: require('../entryfee').isOpen(),
     showcase: require('../treasures').showcaseOf(u),
     quizOpen: Quiz.isOpen(),
+    triviaOpen: require('../trivia').isOpen(),
     quizAdmin: require('./admin').isAdmin(u),
     isAdmin: require('./admin').isAdmin(u),
     canHostQuiz: Quiz.canHost(u, require('./admin').isAdmin(u)),

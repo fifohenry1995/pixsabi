@@ -845,6 +845,13 @@ main > .home-hello { margin-top: -8px; }
 
 .sponsor-start { font-weight: 800; font-size: 0.82rem; color: #fff; }
 
+/* ---- quiz categories ---- */
+.tri-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tri-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px; text-decoration: none; color: inherit; text-align: center; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); }
+.tri-card:active { transform: scale(0.98); }
+.tri-card.soon { opacity: 0.55; }
+.tri-emoji { font-size: 2rem; line-height: 1.1; }
+@media (min-width: 700px) { .tri-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* ---- quiz ---- */
 .quiz-head h2 { margin: 0; }
 .quiz-code-in { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 800; text-align: center; flex: 1; min-width: 0; }
