@@ -1,0 +1,5 @@
+UPDATE 129 - v2.71.1 - Offline page logo
+
+- The "No network" page showed the old NS logo. It now shows PS, matching the app icon.
+- Icons, manifest and other pages already used PS.
+FILES: public/offline.html, public/sw.js (cache v105), package.json (2.71.1), docs.

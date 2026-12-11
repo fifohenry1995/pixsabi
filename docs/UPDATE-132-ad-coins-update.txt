@@ -1,0 +1,15 @@
+UPDATE 132 - v2.73.0 - Android app: coins from watching adverts, no buying in the app
+
+For the Android app (Sketchware WebView). The app adds the word PixSabiApp to the WebView's browser name; the game then knows it is in the app.
+- In the app: no buying. "Buy coins" becomes "Get coins" and opens "Watch an advert: +10 coins". The Premium page says it is not available in the app,
+  and the server refuses coin and Premium purchases from the app (Google Play does not allow other payment systems for digital items).
+- Rewarded ads: 10 coins per advert, 10 adverts a day (Lagos day). The server gives a one-time code, waits at least 10 seconds before it pays,
+  pays once per code, needs a confirmed email, and stops at the daily limit. Set REWARD_ADS=off on the server to switch it off.
+- On the website nothing changes: coins and Premium are still bought with Paystack.
+- The page calls the app through window.PixSabiAndroid.showAd(); the app answers with pixsabiAdDone() or pixsabiAdFailed(message).
+  The Sketchware guide (step 10) has the code.
+- This is the simple check (no Google server verification). A player who edits their app could ask for coins faster, but the daily limit of
+  10 adverts (100 coins) keeps that small. Google's server-side verification can be added later (needs your own domain).
+
+FILES: src/routes/rewards.js (new), src/routes/coins.js, src/app.js, public/js/app.js, public/sw.js (cache v108), scripts/rewards-test.js (new, 7 checks),
+package.json (2.73.0), docs.

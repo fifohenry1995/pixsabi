@@ -9,6 +9,9 @@ const { db, orders, save, flush } = require('../db');
 const { HttpError } = require('../util');
 const paystack = require('../paystack');
 const Premium = require('../premium');
+const { inApp } = require('./rewards');
+// Google Play does not allow selling digital items through another payment system inside an app, so the Android app has no buying.
+const noBuyInApp = (ctx) => { if (inApp(ctx)) throw new HttpError(403, 'Coins and Premium cannot be bought in the app. Watch an advert to earn coins.'); };
 
 // Change the packs and prices here. Prices are in naira (Paystack is charged in kobo = naira x 100).
 const PACKS = [
@@ -67,6 +70,7 @@ module.exports = ({ route }) => {
   }), { auth: true });
 
   route('POST', '/api/coins/buy', async (ctx) => {
+    noBuyInApp(ctx);
     if (!paystack.enabled()) throw new HttpError(503, 'Buying coins is not open yet.');
     const pack = PACKS.find((p) => p.id === String(ctx.body.pack || ''));
     if (!pack) throw new HttpError(400, 'Pick one of the coin packs.');
@@ -94,6 +98,7 @@ module.exports = ({ route }) => {
   }), { auth: true });
 
   route('POST', '/api/premium/buy', async (ctx) => {
+    noBuyInApp(ctx);
     if (!Premium.isOpen() || !paystack.enabled()) throw new HttpError(503, 'Premium is not open yet.');
     const email = String(ctx.body.email || ctx.user.email || '').trim();
     if (email.length > 254 || !EMAIL_RE.test(email)) throw new HttpError(400, 'Enter a valid email address. Paystack sends your receipt there.');

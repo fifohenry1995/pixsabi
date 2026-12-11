@@ -404,6 +404,7 @@ require('./routes/chat')({ route });
 require('./routes/alerts')({ route });
 require('./routes/announce')({ route });
 require('./routes/invites')({ route });
+require('./routes/rewards')({ route });
 require('./routes/quiz')({ route });
 require('./routes/trivia')({ route });
 require('./routes/social')({ route });
@@ -419,7 +420,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/health') return sendJson(res, 200, { ok: true });
-    if (url.pathname === '/ads.txt') {
+    if (url.pathname === '/ads.txt' || url.pathname === '/app-ads.txt') {  // /app-ads.txt is for AdMob in the Android app (same Google publisher ID)
       const txt = Adsense.adsTxt();
       if (!txt) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', ...SECURITY_HEADERS });

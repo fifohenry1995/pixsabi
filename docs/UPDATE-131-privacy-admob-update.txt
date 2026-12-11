@@ -1,0 +1,10 @@
+UPDATE 131 - v2.72.1 - Privacy page: Android app ads (Google AdMob)
+
+- Privacy page, Adverts section: new "Android app" paragraph. The app shows adverts from Google AdMob, chosen by Google; Google may use the
+  advertising ID, IP address and similar technical information; how to reset the advertising ID / turn off personalised ads; link to Google's page.
+- "Who we share information with": new line for Google (AdMob in the app, AdSense on the website when on).
+- When AdSense is off the cookies sentence now says "We do not use advertising trackers on the website. The Android app is covered under Adverts below."
+- Also fill in the Google Play "Data safety" form to match (advertising ID and approximate location/IP are collected by Google for ads).
+- Check the "effective date" on the privacy page in your business settings and set it to the date you publish the app.
+
+FILES: pages/privacy.html, src/pages.js, scripts/adsense-test.js, public/sw.js (cache v107), package.json (2.72.1), docs.

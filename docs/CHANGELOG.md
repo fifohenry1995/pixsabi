@@ -1713,3 +1713,19 @@ FILES: see docs/UPDATE-127-quiz-categories-update.txt (cache v103)
 UPDATE 128 - v2.71.0 - Quiz categories: 20-question solo by default, no repeat questions until a category is used up, Marathon mode (3 lives).
 
 FILES: see docs/UPDATE-128-marathon-and-no-repeats-update.txt (cache v104)
+
+UPDATE 129 - v2.71.1 - Offline (no network) page now shows the PS logo instead of NS.
+
+FILES: see docs/UPDATE-129-offline-logo-update.txt (cache v105)
+
+UPDATE 130 - v2.72.0 - /app-ads.txt served for AdMob, from the saved AdSense publisher ID.
+
+FILES: see docs/UPDATE-130-app-ads-txt-update.txt (cache v106)
+
+UPDATE 131 - v2.72.1 - Privacy page now says the Android app shows Google AdMob adverts; Google added to who we share with.
+
+FILES: see docs/UPDATE-131-privacy-admob-update.txt (cache v107)
+
+UPDATE 132 - v2.73.0 - Android app: coins from rewarded adverts (10 coins, 10 a day), no coin/Premium buying in the app.
+
+FILES: see docs/UPDATE-132-ad-coins-update.txt (cache v108)

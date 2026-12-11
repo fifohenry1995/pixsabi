@@ -282,7 +282,7 @@
         h('div', { class: 'adm-actions' }, save)),
       mobileBox(),
       resultsBox(),
-      adsense.adsTxt ? h('p', { class: 'adm-hint' }, 'Your ads.txt file (served at /ads.txt for you): ', h('code', {}, adsense.adsTxt)) : null,
+      adsense.adsTxt ? h('p', { class: 'adm-hint' }, 'Your ads.txt file (served at /ads.txt for you, and at /app-ads.txt for AdMob in the Android app): ', h('code', {}, adsense.adsTxt)) : null,
       h('p', { class: 'adm-hint' }, 'While AdSense is ON: an advert slot that has AdSense code shows the Google ad instead of its picture, the Privacy Policy page mentions Google AdSense by itself, and the game allows Google\'s scripts. Google decides what ads appear and pays you; Google ads are not counted in the Dashboard advert report. Google\'s rules apply: never ask players to tap ads or click them yourself. Google can refuse or switch off ads in pop-ups, so test with side slots first.'));
   }
   // The header ad for phones and tablets

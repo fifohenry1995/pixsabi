@@ -361,7 +361,7 @@
       h('div', { class: 'chips' },
         h('a', { class: 'chip gear', href: '#/settings', title: 'Settings', 'aria-label': 'Settings' }, gearIcon(18)),
         h('a', { class: 'chip bell', href: '#/alerts', title: 'Alerts', 'aria-label': 'Alerts' }, bellIcon(18), (() => { const b = h('span', { class: 'badge-n' }); alerts.badges.push(b); return b; })()),
-        h('button', { class: 'chip buy', type: 'button', title: 'Buy coins', 'aria-label': 'Buy coins', onclick: () => buyCoins() }, coinIcon(16), chips.coins, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+')),
+        h('button', { class: 'chip buy', type: 'button', title: BUY_LABEL, 'aria-label': BUY_LABEL, onclick: () => buyCoins() }, coinIcon(16), chips.coins, h('span', { class: 'plus', 'aria-hidden': 'true' }, '+')),
         h('span', { class: 'chip', title: 'Points' }, starIcon(16), chips.points)));
     const liveBar = h('div', { class: 'livebar', 'aria-live': 'off', title: 'Registered players' });
     liveEls = liveEls.filter((e) => e.isConnected); // forget the strips of pages that are gone
@@ -825,11 +825,48 @@
     ]));
   }
 
+  // ---------- the Android app (PixSabiApp in the user-agent): no buying, coins come from watching adverts ----------
+  const IN_APP = /PixSabiApp/.test(navigator.userAgent);
+  const BUY_LABEL = IN_APP ? 'Get coins' : 'Buy coins';
+  async function getCoinsInApp() {
+    let info;
+    try { info = await api('/reward'); } catch (e) { NS.toast(e.message, true); return; }
+    let close = () => {};
+    const bridge = window.PixSabiAndroid && typeof window.PixSabiAndroid.showAd === 'function';
+    const err = h('div', { class: 'error', role: 'alert' });
+    const watch = h('button', { class: 'btn block big-play', type: 'button', disabled: !info.enabled || info.left <= 0 || !bridge }, `Watch an advert: +${info.coins} coins`);
+    watch.addEventListener('click', async () => {
+      err.textContent = ''; watch.disabled = true;
+      try {
+        const s = await api('/reward/start', { method: 'POST', body: {} });
+        await new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error('The advert took too long. Please try again.')), 120000);
+          window.pixsabiAdDone = () => { clearTimeout(t); resolve(); };
+          window.pixsabiAdFailed = (m) => { clearTimeout(t); reject(new Error(m || 'No advert is ready right now. Try again in a minute.')); };
+          window.PixSabiAndroid.showAd();
+        });
+        const x = await api('/reward/claim', { method: 'POST', body: { nonce: s.nonce } });
+        me.coins = x.coins; if (chips.coins) chips.coins.textContent = x.coins;
+        NS.toast(`+${x.earned} coins`);
+        close();
+      } catch (e) { err.textContent = e.message; watch.disabled = false; }
+    });
+    close = showDialog([
+      h('h2', {}, 'Get coins'),
+      h('p', { class: 'muted' }, 'Coins pay for hints, skips and race entry. Watch a short advert to earn coins.'),
+      h('p', {}, info.enabled ? `${info.left} of ${info.perDay} adverts left today.` : 'Coins from adverts are not available right now.'),
+      bridge ? null : h('p', { class: 'error' }, 'Please update the PixSabi app to watch adverts.'),
+      watch, err,
+      h('button', { class: 'btn alt block', type: 'button', onclick: () => close() }, 'Not now'),
+    ]);
+  }
+
   // ---------- buy coins (Paystack) ----------
   const naira = (n) => '\u20A6' + Number(n).toLocaleString('en-NG');
   function savedEmail() { try { return localStorage.getItem('ns_email') || ''; } catch { return ''; } }
   function rememberEmail(v) { try { localStorage.setItem('ns_email', v); } catch { /* private mode: fine */ } }
   async function buyCoins() {
+    if (IN_APP) return getCoinsInApp();
     let info;
     try { info = await api('/coins/packs'); } catch (e) { NS.toast(e.message, true); return; }
     let close = () => {};
@@ -899,6 +936,7 @@
   async function viewPremium() {
     const main = shell('me');
     main.classList.add('stack');
+    if (IN_APP) { main.append(h('div', { class: 'card' }, h('h2', {}, 'Premium'), h('p', {}, 'Premium is not available in the app.'), h('a', { class: 'btn block', href: '#/' }, 'Back home'))); return; }
     main.append(spinner());
     try {
       const r = await api('/premium');
@@ -1826,7 +1864,7 @@
         main.append(h('h2', {}, 'Treasures'),
           h('div', { class: 'card' },
             h('p', {}, `Collect animated treasures. Unlock them by reaching a points level, or buy them with coins. Show your favourite next to your name. You have ${r.owned} of ${r.items.length}.`),
-            h('div', { class: 'row' }, h('span', { class: 'chip' }, [coinIcon(14), ` ${r.coins} coins`]), h('button', { class: 'btn small alt', type: 'button', onclick: () => buyCoins() }, 'Buy coins'))),
+            h('div', { class: 'row' }, h('span', { class: 'chip' }, [coinIcon(14), ` ${r.coins} coins`]), h('button', { class: 'btn small alt', type: 'button', onclick: () => buyCoins() }, BUY_LABEL))),
           r.items.length ? grid : h('div', { class: 'card' }, h('p', { class: 'muted' }, 'No treasures yet. Check back soon.')),
           h('a', { class: 'btn alt block', href: '#/me' }, 'Back to my profile'));
       };
@@ -2188,7 +2226,7 @@
         err,
         enough
           ? joinBtn(pv.stake ? `Join for ${pv.stake} coins entry fee` : 'Join race')
-          : h('button', { class: 'btn block', type: 'button', onclick: () => buyCoins() }, `You need ${pv.stake - pv.coins} more coins. Buy coins`),
+          : h('button', { class: 'btn block', type: 'button', onclick: () => buyCoins() }, `You need ${pv.stake - pv.coins} more coins. ${BUY_LABEL}`),
         h('a', { class: 'btn alt block', href: '#/challenges' }, 'No thanks')));
     } catch (e) { fail(e); }
   }
@@ -2947,7 +2985,7 @@
           h('div', { class: 'grow stack' }, h('h2', {}, me.username, me.premium ? ' ' : null, me.premium ? premiumMark() : null), h('div', { class: 'row' }, changeBtn, removeBtn))),
         picker,
         bioText,
-        !me.premium && !me.premiumOpen ? null : h('a', { class: 'prem-link' + (me.premium ? ' on' : ''), href: '#/premium' }, me.premium ? `👑 Premium member, ${me.premiumDaysLeft} day${me.premiumDaysLeft === 1 ? '' : 's'} left` : '👑 Go Premium: no pop-up adverts, fun facts and a gold crown'),
+        IN_APP || (!me.premium && !me.premiumOpen) ? null : h('a', { class: 'prem-link' + (me.premium ? ' on' : ''), href: '#/premium' }, me.premium ? `👑 Premium member, ${me.premiumDaysLeft} day${me.premiumDaysLeft === 1 ? '' : 's'} left` : '👑 Go Premium: no pop-up adverts, fun facts and a gold crown'),
         h('div', { class: 'stats' },
           h('div', { class: 'stat' }, h('b', {}, String(me.points)), h('span', {}, 'Points')),
           h('div', { class: 'stat' }, h('b', {}, String(me.levels.Naija)), h('span', {}, '🇳🇬 Naija level')),
@@ -2970,7 +3008,7 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Coins'),
         h('p', {}, `You have ${me.coins} coins. Coins pay for hints and skips.`),
-        h('button', { class: 'btn block', type: 'button', onclick: () => buyCoins() }, 'Buy coins')),
+        h('button', { class: 'btn block', type: 'button', onclick: () => buyCoins() }, BUY_LABEL)),
       h('div', { class: 'card' },
         h('h3', {}, 'Friends and news'),
         h('a', { class: 'btn block', href: '#/invite' }, 'Invite a friend (50 coins each)'),

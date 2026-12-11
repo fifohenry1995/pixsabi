@@ -34,7 +34,7 @@ function render(name) {
   try { body = fs.readFileSync(path.join(PAGES_DIR, `${name}.html`), 'utf8'); } catch { return null; }
   const c = site();
   const on = require('./adsense').live();
-  const vals = { TRACKERS: on ? 'Some adverts are supplied by Google AdSense. Google and its partners may use cookies and similar technology to show and measure adverts, including adverts based on your earlier visits to this and other websites. You can manage this at adssettings.google.com and read more at policies.google.com/technologies/ads.' : 'We do not use advertising trackers.', ADS_SOURCE: on ? ' Some adverts are supplied by Google AdSense.' : '', BUSINESS_NAME: c.businessName, CONTACT_EMAIL: c.contactEmail, ADDRESS: c.address, WEBSITE: c.website, EFFECTIVE_DATE: c.effectiveDate };
+  const vals = { TRACKERS: on ? 'Some adverts are supplied by Google AdSense. Google and its partners may use cookies and similar technology to show and measure adverts, including adverts based on your earlier visits to this and other websites. You can manage this at adssettings.google.com and read more at policies.google.com/technologies/ads.' : 'We do not use advertising trackers on the website. The Android app is covered under Adverts below.', ADS_SOURCE: on ? ' Some adverts are supplied by Google AdSense.' : '', BUSINESS_NAME: c.businessName, CONTACT_EMAIL: c.contactEmail, ADDRESS: c.address, WEBSITE: c.website, EFFECTIVE_DATE: c.effectiveDate };
   body = body.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in vals ? esc(vals[k]) : m));
   const nav = Object.entries(PAGES).map(([k, label]) => `<a href="/${k}"${k === name ? ' aria-current="page"' : ''}>${label}</a>`).join('');
   return `<!doctype html>

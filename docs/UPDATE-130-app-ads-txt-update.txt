@@ -1,0 +1,10 @@
+UPDATE 130 - v2.72.0 - app-ads.txt for AdMob in the Android app
+
+- The game now also serves /app-ads.txt (same content as /ads.txt), built from the AdSense publisher ID saved on the Admin page.
+  AdMob uses it to verify the Android app. It appears once the publisher ID is saved. Same Google account = same pub- number.
+- Admin AdSense box says the file is served at both addresses.
+- Google reads app-ads.txt from the root of the developer website listed in the Google Play listing, so it needs your own domain
+  (a Railway address is unlikely to work). Until you buy a domain nothing else is needed.
+- Privacy page text is NOT changed. Before publishing the app, add a line that the Android app shows ads from Google AdMob.
+
+FILES: src/app.js, public/js/admin.js, public/sw.js (cache v106), package.json (2.72.0), docs.

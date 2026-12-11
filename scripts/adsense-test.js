@@ -57,7 +57,7 @@ const BASE = "default-src 'self'; img-src 'self' data: https:; style-src 'self';
   assert.strictEqual(Adsense.csp(BASE), BASE);
   assert.strictEqual(Adsense.adsTxt(), '');
   assert.strictEqual(Adsense.injectHead('<head></head>'), '<head></head>');
-  assert.ok(Pages.render('privacy').includes('We do not use advertising trackers.'));
+  assert.ok(Pages.render('privacy').includes('We do not use advertising trackers on the website.'));
   ok('while AdSense is off: no extra permissions, no ads.txt, no tag, privacy page unchanged');
 
   // ---- admin only ----
@@ -103,7 +103,7 @@ const BASE = "default-src 'self'; img-src 'self' data: https:; style-src 'self';
   assert.ok(!/script-src[^;]*unsafe/.test(csp), 'no unsafe script permissions');
   assert.ok(Adsense.injectHead('<head></head>').includes(`adsbygoogle.js?client=${PUBID}`));
   assert.ok(Pages.render('privacy').includes('Google AdSense'));
-  assert.ok(!Pages.render('privacy').includes('We do not use advertising trackers.'));
+  assert.ok(!Pages.render('privacy').includes('We do not use advertising trackers on the website.'));
   ok('switched on: side slots show Google ads, permissions, script tag and privacy page follow');
 
   // ---- phone header ad ----
