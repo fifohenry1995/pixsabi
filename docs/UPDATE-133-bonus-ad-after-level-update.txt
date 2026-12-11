@@ -1,0 +1,10 @@
+UPDATE 133 - v2.74.0 - Optional bonus advert after every level (Android app)
+
+- In the Android app only, the level-complete screen (below the fun fact) now has an optional button:
+  "Watch an advert for +10 bonus coins", with "Optional. N of 10 bonus adverts left today."
+- It uses the same rewarded-advert check and the same daily limit as "Get coins" (10 adverts a day, 10 coins each, so at most 100 coins a day in total).
+  After the player collects the bonus the button shows "Bonus collected" and comes back on the next level.
+- The button is hidden once the day's limit is used, and on the website. Skipping it changes nothing: the player taps Next level as before.
+- No new Sketchware code is needed. It uses the same showRewarded block and PixSabiAndroid.showAd().
+
+FILES: public/js/app.js, public/css/style.css, public/sw.js (cache v109), package.json (2.74.0), docs.

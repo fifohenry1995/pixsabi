@@ -1029,3 +1029,4 @@ body.no-ads #ads, body.no-ads #ads-right, body.no-ads .ad-banner { display: none
 .chat-tab { height: 32px; font-size: 0.78rem; }
 .chat-tabs { padding: 3px; }
 .chat-form .btn { min-height: 38px; padding: 6px 14px; font-size: 0.82rem; border-radius: 12px; box-shadow: 0 3px 0 #8a6200; }
+.bonus-ad[hidden] { display: none; }

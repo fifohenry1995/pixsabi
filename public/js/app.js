@@ -813,6 +813,7 @@
     }
     if (fact) parts.push(h('div', { class: 'fact' }, fact));
     else if (factLocked) parts.push(h('a', { class: 'fact fact-locked', href: '#/premium' }, '🔒 There is a fun fact here. Fun facts are for Premium members. Tap to see Premium.'));
+    if (label) { const bonus = bonusAdRow(); if (bonus) parts.push(bonus); }
     const close = showDialog(h('div', { class: label ? 'win' : '' }, parts, [
       h('div', { class: 'row' },
         h('button', { class: 'btn grow', type: 'button', onclick: () => { close(); if (window.NS_refreshAds) window.NS_refreshAds(); onNext(); } }, button),
@@ -828,6 +829,44 @@
   // ---------- the Android app (PixSabiApp in the user-agent): no buying, coins come from watching adverts ----------
   const IN_APP = /PixSabiApp/.test(navigator.userAgent);
   const BUY_LABEL = IN_APP ? 'Get coins' : 'Buy coins';
+  // Shows the app's rewarded advert, then asks the server for the coins. Resolves with { earned, coins, left }.
+  async function watchAdForCoins() {
+    const s = await api('/reward/start', { method: 'POST', body: {} });
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('The advert took too long. Please try again.')), 120000);
+      window.pixsabiAdDone = () => { clearTimeout(t); resolve(); };
+      window.pixsabiAdFailed = (m) => { clearTimeout(t); reject(new Error(m || 'No advert is ready right now. Try again in a minute.')); };
+      window.PixSabiAndroid.showAd();
+    });
+    const x = await api('/reward/claim', { method: 'POST', body: { nonce: s.nonce } });
+    me.coins = x.coins; if (chips.coins) chips.coins.textContent = x.coins;
+    return x;
+  }
+  // An optional bonus under the level-complete result (app only). Hidden when the daily limit is used up.
+  function bonusAdRow() {
+    if (!IN_APP || !(window.PixSabiAndroid && typeof window.PixSabiAndroid.showAd === 'function')) return null;
+    const note = h('span', { class: 'muted' });
+    const btn = h('button', { class: 'btn alt block', type: 'button', disabled: true }, 'Watch an advert for bonus coins');
+    const row = h('div', { class: 'stack bonus-ad' }, btn, note);
+    row.hidden = true;
+    api('/reward').then((r) => {
+      if (!r.enabled || r.left <= 0) return;
+      btn.textContent = `Watch an advert for +${r.coins} bonus coins`;
+      note.textContent = `Optional. ${r.left} of ${r.perDay} bonus adverts left today.`;
+      btn.disabled = false; row.hidden = false;
+    }).catch(() => {});
+    btn.addEventListener('click', async () => {
+      btn.disabled = true; note.textContent = '';
+      try {
+        const x = await watchAdForCoins();
+        btn.textContent = `Bonus collected: +${x.earned} coins`;
+        note.textContent = `${x.left} bonus advert${x.left === 1 ? '' : 's'} left today.`;
+        NS.toast(`+${x.earned} bonus coins`);
+      } catch (e) { note.textContent = e.message; btn.disabled = false; }
+    });
+    return row;
+  }
+
   async function getCoinsInApp() {
     let info;
     try { info = await api('/reward'); } catch (e) { NS.toast(e.message, true); return; }
@@ -838,16 +877,7 @@
     watch.addEventListener('click', async () => {
       err.textContent = ''; watch.disabled = true;
       try {
-        const s = await api('/reward/start', { method: 'POST', body: {} });
-        await new Promise((resolve, reject) => {
-          const t = setTimeout(() => reject(new Error('The advert took too long. Please try again.')), 120000);
-          window.pixsabiAdDone = () => { clearTimeout(t); resolve(); };
-          window.pixsabiAdFailed = (m) => { clearTimeout(t); reject(new Error(m || 'No advert is ready right now. Try again in a minute.')); };
-          window.PixSabiAndroid.showAd();
-        });
-        const x = await api('/reward/claim', { method: 'POST', body: { nonce: s.nonce } });
-        me.coins = x.coins; if (chips.coins) chips.coins.textContent = x.coins;
-        NS.toast(`+${x.earned} coins`);
+        await watchAdForCoins();
         close();
       } catch (e) { err.textContent = e.message; watch.disabled = false; }
     });

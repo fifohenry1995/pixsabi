@@ -1729,3 +1729,7 @@ FILES: see docs/UPDATE-131-privacy-admob-update.txt (cache v107)
 UPDATE 132 - v2.73.0 - Android app: coins from rewarded adverts (10 coins, 10 a day), no coin/Premium buying in the app.
 
 FILES: see docs/UPDATE-132-ad-coins-update.txt (cache v108)
+
+UPDATE 133 - v2.74.0 - Optional bonus advert (+10 coins) on the level-complete screen in the Android app, same 10-a-day limit.
+
+FILES: see docs/UPDATE-133-bonus-ad-after-level-update.txt (cache v109)
