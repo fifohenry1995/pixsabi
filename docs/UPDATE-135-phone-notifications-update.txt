@@ -1,0 +1,27 @@
+UPDATE 135 - v2.76.0 - Phone notifications for the Android app (Firebase Cloud Messaging)
+
+WHAT CHANGED
+- "Send an alert to everyone" on the admin Announcements box now also reaches phones that have the Android app, as a normal phone
+  notification (even when the app is closed). Challenge, race and other alerts to a single player reach their phone too.
+- Nothing to install. src/fcm.js signs in to Google with a service key and sends through the FCM "HTTP v1" API.
+- Switched on by one secret on Railway: FCM_SERVICE_ACCOUNT = the whole service-account JSON file from Firebase (pasted as it is, or base64).
+  Without it nothing is sent and nothing breaks. The admin Announcements box shows whether it is on and how many phones are registered.
+- Safety: a player's own alerts on/off choice is respected; at most 5 phones per player; at most 5 "alert to everyone" sends a day (plain posts are not capped);
+  messages go out 8 at a time; dead tokens (UNREGISTERED) are deleted; a phone token is removed on log out and when an account is deleted.
+- The app asks for the phone token only after the player has earned a first point, not at first launch. Android 13+ then asks for permission.
+- New routes: POST /api/push/app-token, POST /api/push/app-token/remove (app only), GET /api/admin/push-status.
+- New table fcm_tokens (created automatically). Privacy page now explains notifications in the Android app.
+- New script scripts/fcm-test.js (7 checks) added to npm test.
+
+SKETCHWARE PRO (new step 12 in the guide)
+- Firebase project, google-services.json, service account key on Railway, POST_NOTIFICATIONS permission, requestPushToken() in the JavaScript interface,
+  and a More Block named getpushtoken. The page receives the token through pixsabiPushToken(token).
+
+NOTES
+- Not tested with a real phone or a real Firebase project: the Google calls were tested against a pretend Google. Sketchware Pro's Firebase library setup is the step
+  most likely to need a small adjustment.
+- Tapping a notification opens the app where the player left off (no jump to a page yet).
+- Add the token to the Google Play Data safety form under Device or other IDs.
+
+FILES: src/fcm.js (new), src/db.js, src/notify.js, src/accountDelete.js, src/routes/alerts.js, src/routes/announce.js, public/js/app.js, public/js/admin.js,
+public/sw.js (cache v111), pages/privacy.html, scripts/fcm-test.js, package.json (2.76.0), docs.

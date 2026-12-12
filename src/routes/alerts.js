@@ -6,9 +6,13 @@
 //  * GET  /api/push/key                 the public key the browser needs to subscribe
 //  * POST /api/push/subscribe           save this browser or phone for push alerts
 //  * POST /api/push/unsubscribe         stop push alerts on this browser or phone
-const { db, inbox, pushSubs, save } = require('../db');
+//  * POST /api/push/app-token           the Android app gives us this phone's Firebase token { token } (app only)
+//  * POST /api/push/app-token/remove    forget this phone's token (log out) { token }
+const { db, inbox, pushSubs, fcmTokens, save } = require('../db');
 const { HttpError } = require('../util');
 const Push = require('../push');
+const Fcm = require('../fcm');
+const { inApp } = require('./rewards');
 
 const MAX_DEVICES = 5;
 
@@ -56,4 +60,21 @@ module.exports = ({ route }) => {
     if (endpoint) pushSubs.removeMine(ctx.user.id, endpoint); else pushSubs.removeAll(ctx.user.id);
     return { push: pushSubs.count(ctx.user.id) > 0 };
   }, { auth: true });
+
+  // The Android app hands over its Firebase token after the player allows notifications. It never switches alerts on by itself:
+  // the player's own on/off choice (alertsOff) is kept.
+  route('POST', '/api/push/app-token', (ctx) => {
+    if (!inApp(ctx)) throw new HttpError(403, 'Phone notifications are for the PixSabi app.');
+    const token = String((ctx.body || {}).token || '');
+    if (!Fcm.tokenOk(token)) throw new HttpError(400, 'That phone token is not valid.');
+    fcmTokens.put(ctx.user.id, token);
+    fcmTokens.trim(ctx.user.id, MAX_DEVICES);
+    return { phone: true, enabled: !ctx.user.alertsOff };
+  }, { auth: true, maxBody: 2000 });
+
+  route('POST', '/api/push/app-token/remove', (ctx) => {
+    const token = String((ctx.body || {}).token || '');
+    if (token) fcmTokens.removeMine(ctx.user.id, token); else fcmTokens.removeAll(ctx.user.id);
+    return { phone: fcmTokens.count(ctx.user.id) > 0 };
+  }, { auth: true, maxBody: 2000 });
 };

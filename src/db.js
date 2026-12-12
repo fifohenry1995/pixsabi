@@ -88,6 +88,10 @@ sql.exec(`
     endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS push_user ON push_subs (user_id);
+  CREATE TABLE IF NOT EXISTS fcm_tokens (
+    token TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL
+  ) WITHOUT ROWID;
+  CREATE INDEX IF NOT EXISTS fcm_user ON fcm_tokens (user_id);
 `);
 
 // Chat: private messages (to_id = the other player; empty = the group room) and edited messages.
@@ -585,4 +589,26 @@ const pushSubs = {
   trim(userId, keep) { const n = sSt.count.get(userId).n; if (n > keep) for (const r of sSt.oldest.all(userId, n - keep)) sSt.del.run(r.endpoint); },
 };
 
-module.exports = { sql, db, q, chat, announce, orders, meta, resets, resetReq, inbox, pushSubs, save, flush, getSecret, newUser, avatarUrl, DATA_DIR, AVATAR_DIR, DB_FILE };
+// Phone tokens from the Android app (Firebase Cloud Messaging). One player can have a few phones.
+const fSt = {
+  put: sql.prepare('INSERT OR REPLACE INTO fcm_tokens (token, user_id, created_at) VALUES (?, ?, ?)'),
+  of: sql.prepare('SELECT token FROM fcm_tokens WHERE user_id = ?'),
+  count: sql.prepare('SELECT COUNT(*) AS n FROM fcm_tokens WHERE user_id = ?'),
+  total: sql.prepare('SELECT COUNT(*) AS n FROM fcm_tokens'),
+  del: sql.prepare('DELETE FROM fcm_tokens WHERE token = ?'),
+  delMine: sql.prepare('DELETE FROM fcm_tokens WHERE token = ? AND user_id = ?'),
+  delUser: sql.prepare('DELETE FROM fcm_tokens WHERE user_id = ?'),
+  oldest: sql.prepare('SELECT token FROM fcm_tokens WHERE user_id = ? ORDER BY created_at ASC LIMIT ?'),
+};
+const fcmTokens = {
+  put(userId, token) { fSt.put.run(token, userId, Date.now()); },   // a phone that switches player replaces the old owner
+  of(userId) { return fSt.of.all(userId).map((r) => r.token); },
+  count(userId) { return fSt.count.get(userId).n; },
+  total() { return fSt.total.get().n; },
+  remove(token) { fSt.del.run(token); },
+  removeMine(userId, token) { return fSt.delMine.run(token, userId).changes > 0; },
+  removeAll(userId) { fSt.delUser.run(userId); },
+  trim(userId, keep) { const n = fSt.count.get(userId).n; if (n > keep) for (const r of fSt.oldest.all(userId, n - keep)) fSt.del.run(r.token); },
+};
+
+module.exports = { sql, db, q, chat, announce, orders, meta, resets, resetReq, inbox, pushSubs, fcmTokens, save, flush, getSecret, newUser, avatarUrl, DATA_DIR, AVATAR_DIR, DB_FILE };

@@ -2,10 +2,11 @@
 // Coins for watching an advert, only inside the PixSabi Android app.
 // The app (Sketchware + AdMob) shows a rewarded ad, then tells the page it finished. To keep it fair the server hands out
 // a one-time code, waits a few seconds, allows a limited number of ads a day and then pays out the coins.
-//   GET  /api/reward        -> { app, enabled, coins, left, perDay }
+//   GET  /api/reward        -> { app, enabled, coins, left, perDay, interstitial }
 //   POST /api/reward/start  -> { nonce }   (app only)
 //   POST /api/reward/claim  { nonce } -> { earned, coins, left }
-// Set REWARD_ADS=off on the server to switch it off.
+// Set REWARD_ADS=off on the server to switch it off. Set INTERSTITIAL_ADS=off to switch the app's between-level adverts off
+// (the rules for those live in public/js/adgate.js).
 const crypto = require('crypto');
 const { save } = require('../db');
 const { HttpError } = require('../util');
@@ -18,6 +19,7 @@ const MAX_WAIT_MS = 15 * 60_000;
 
 const lagosDate = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
 const enabled = () => String(process.env.REWARD_ADS || '').toLowerCase() !== 'off';
+const interstitialOn = () => String(process.env.INTERSTITIAL_ADS || '').toLowerCase() !== 'off';
 const inApp = (ctx) => /PixSabiApp/.test(String((ctx.req && ctx.req.headers && ctx.req.headers['user-agent']) || ''));
 const pending = new Map(); // userId -> { nonce, at }
 
@@ -28,7 +30,7 @@ function used(u) {
 const left = (u) => Math.max(0, PER_DAY - used(u));
 
 module.exports = ({ route }) => {
-  route('GET', '/api/reward', (ctx) => ({ app: inApp(ctx), enabled: enabled(), coins: COINS, left: left(ctx.user), perDay: PER_DAY }), { auth: true });
+  route('GET', '/api/reward', (ctx) => ({ app: inApp(ctx), enabled: enabled(), coins: COINS, left: left(ctx.user), perDay: PER_DAY, interstitial: interstitialOn() }), { auth: true });
 
   route('POST', '/api/reward/start', (ctx) => {
     if (!enabled()) throw new HttpError(503, 'Coins from adverts are not available right now.');

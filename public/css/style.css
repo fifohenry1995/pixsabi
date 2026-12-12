@@ -1030,3 +1030,6 @@ body.no-ads #ads, body.no-ads #ads-right, body.no-ads .ad-banner { display: none
 .chat-tabs { padding: 3px; }
 .chat-form .btn { min-height: 38px; padding: 6px 14px; font-size: 0.82rem; border-radius: 12px; box-shadow: 0 3px 0 #8a6200; }
 .bonus-ad[hidden] { display: none; }
+
+.ad-wait { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+.ad-wait-box { display: flex; flex-direction: column; gap: .4rem; align-items: center; padding: 1.2rem 1.6rem; border-radius: 1rem; background: linear-gradient(180deg, #2f1470, #1d0b45); border: 1px solid var(--gold-deep); color: var(--gold-hi); text-align: center; }

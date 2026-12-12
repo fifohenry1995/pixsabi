@@ -88,6 +88,8 @@
   window.addEventListener('online', () => { Net.ok(); try { route(); } catch { /* ignore */ } });
   function clearPics() { try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'clear-pics' }); } catch { /* ignore */ } }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const IN_APP = /PixSabiApp/.test(navigator.userAgent);   // the Android app (its browser name ends in PixSabiApp)
+  const BUY_LABEL = IN_APP ? 'Get coins' : 'Buy coins';
 
   async function api(path, opts = {}) {
     const method = opts.method || 'GET';
@@ -225,6 +227,23 @@
     NS.sound.play('alert');
     setTimeout(close, 9000);
   }
+  // Phone notifications in the Android app: after the player has earned a first point (not at first launch) the page asks the
+  // app for this phone's Firebase token; the app asks Android for permission first. The token is saved against the player.
+  let phoneFor = null, phoneToken = '';
+  function registerPhone() {
+    if (!IN_APP || !me || phoneFor === me.id) return;
+    if (!(window.PixSabiAndroid && typeof window.PixSabiAndroid.requestPushToken === 'function')) return;
+    phoneFor = me.id;
+    window.pixsabiPushToken = (t) => {
+      phoneToken = String(t || '');
+      if (me && phoneToken) api('/push/app-token', { method: 'POST', body: { token: phoneToken } }).catch(() => {});
+    };
+    try { window.PixSabiAndroid.requestPushToken(); } catch { /* the app has no notification support: fine */ }
+  }
+  async function forgetPhone() {
+    const t = phoneToken; phoneFor = null;
+    if (t) await api('/push/app-token/remove', { method: 'POST', body: { token: t } }).catch(() => {});
+  }
   async function pollAlerts() {
     if (!me || document.hidden) return null;
     try {
@@ -243,6 +262,7 @@
       alerts.first = false;
       alerts.lastId = Math.max(alerts.lastId, ...r.items.map((i) => i.id), 0);
       alerts.unread = r.unread; paintBell();
+      if (r.enabled && me.points > 0) registerPhone();
       return r;
     } catch { return null; }
   }
@@ -599,7 +619,7 @@
         h('a', { href: '/privacy', target: '_blank', rel: 'noopener' }, 'Privacy Policy'), ' and ',
         h('a', { href: '/disclaimer', target: '_blank', rel: 'noopener' }, 'Disclaimer'), '.')),
       err, h('div', { class: 'field' }, btn),
-      h('button', { class: 'linkbtn', type: 'button', onclick: async () => { try { await api('/auth/logout', { method: 'POST' }); clearPics(); } catch { /* ignore */ } me = null; location.hash = '#/'; route(); } }, 'I am under 18 (log out)'));
+      h('button', { class: 'linkbtn', type: 'button', onclick: async () => { try { await forgetPhone(); await api('/auth/logout', { method: 'POST' }); clearPics(); } catch { /* ignore */ } me = null; location.hash = '#/'; route(); } }, 'I am under 18 (log out)'));
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.textContent = '';
       if (!box.checked) { err.textContent = 'Tick the box to confirm you are 18 or older.'; return; }
@@ -792,7 +812,7 @@
   }
 
   // ---------- result dialog ----------
-  function resultDialog({ title, answer, fact, factLocked, extra, button, onNext, secondary, label, rewards, chest, share, picture }) {
+  function renderResult({ title, answer, fact, factLocked, extra, button, onNext, secondary, label, rewards, chest, share, picture }) {
     const parts = [];
     if (label) parts.push(h('div', { class: 'win-label' }, label));
     else parts.push(h('h2', {}, title));
@@ -826,9 +846,48 @@
     ]));
   }
 
+  // Level-complete screens may be preceded by a between-levels advert in the Android app. The rules are in adgate.js.
+  function resultDialog(opts) {
+    if (!opts.label) return renderResult(opts);
+    const where = location.hash;
+    maybeInterstitial().catch(() => {}).then(() => { if (location.hash === where) renderResult(opts); });
+  }
+
   // ---------- the Android app (PixSabiApp in the user-agent): no buying, coins come from watching adverts ----------
-  const IN_APP = /PixSabiApp/.test(navigator.userAgent);
-  const BUY_LABEL = IN_APP ? 'Get coins' : 'Buy coins';
+  // ---------- between-levels advert (app only) ----------
+  const GATE_KEY = 'ns_adgate';
+  const gateLoad = () => { try { return JSON.parse(localStorage.getItem(GATE_KEY)); } catch { return null; } };
+  const gateSave = (st) => { try { localStorage.setItem(GATE_KEY, JSON.stringify(st)); } catch { /* private mode: fine */ } };
+  const lagosDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  let interstitialOn = null;
+  function requestInterstitial() {
+    return new Promise((resolve) => {
+      let shown = false, done = false;
+      const finish = (v) => { if (done) return; done = true; clearTimeout(t1); clearTimeout(t2); resolve(v); };
+      const t1 = setTimeout(() => { if (!shown) finish(false); }, 6000);
+      const t2 = setTimeout(() => finish(shown), 180000);
+      window.pixsabiInterstitialShown = () => { shown = true; clearTimeout(t1); };
+      window.pixsabiInterstitialDone = () => finish(true);
+      window.pixsabiInterstitialFailed = () => finish(false);
+      try { window.PixSabiAndroid.showInterstitial(); } catch { finish(false); }
+    });
+  }
+  async function maybeInterstitial() {
+    if (!IN_APP || !(window.PixSabiAndroid && typeof window.PixSabiAndroid.showInterstitial === 'function')) return;
+    if (interstitialOn === null) { try { interstitialOn = !!(await api('/reward')).interstitial; } catch { interstitialOn = false; } }
+    const now = Date.now(), day = lagosDay();
+    const d = NS.adgate.decide(gateLoad(), now, { day, enabled: interstitialOn, hidden: document.hidden });
+    gateSave(d.state);
+    if (!d.show) return;
+    // A short "loading" screen first, so a quick tap on the game never lands on the advert.
+    const wait = h('div', { class: 'ad-wait', role: 'status' }, h('div', { class: 'ad-wait-box' }, h('b', {}, 'Level complete!'), h('span', {}, 'Loading your results…')));
+    document.body.append(wait);
+    try {
+      await sleep(1500);
+      if (await requestInterstitial()) gateSave(NS.adgate.shown(gateLoad(), Date.now(), lagosDay()));
+    } finally { wait.remove(); }
+  }
+
   // Shows the app's rewarded advert, then asks the server for the coins. Resolves with { earned, coins, left }.
   async function watchAdForCoins() {
     const s = await api('/reward/start', { method: 'POST', body: {} });
@@ -839,6 +898,7 @@
       window.PixSabiAndroid.showAd();
     });
     const x = await api('/reward/claim', { method: 'POST', body: { nonce: s.nonce } });
+    gateSave(NS.adgate.rewarded(gateLoad(), Date.now()));
     me.coins = x.coins; if (chips.coins) chips.coins.textContent = x.coins;
     return x;
   }
@@ -3060,6 +3120,7 @@
         me.premiumOpen ? h('h3', {}, 'Premium') : null,
         me.premiumOpen ? h('p', {}, 'Premium costs \u20A61,000 for 30 days and does not renew by itself. It removes pop-up adverts, shows fun facts after levels and puts a gold crown by your name. Paying again before it ends adds 30 days to what is left. Premium payments are not refunded once paid.') : null),
       h('button', { class: 'btn alt block', type: 'button', onclick: async () => {
+        await forgetPhone();
         await api('/auth/logout', { method: 'POST' }).catch(() => {}); clearPics();
         me = null; go('/'); route();
       } }, 'Log out'));

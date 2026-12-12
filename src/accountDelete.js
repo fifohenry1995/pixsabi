@@ -6,7 +6,7 @@
 // history but show "Deleted player". Payment records are kept (the law and accounting need them) without the email.
 const fs = require('fs');
 const crypto = require('crypto');
-const { db, q, sql, save, flush, chat, pushSubs, getSecret, AVATAR_DIR } = require('./db');
+const { db, q, sql, save, flush, chat, pushSubs, fcmTokens, getSecret, AVATAR_DIR } = require('./db');
 const Mailer = require('./mailer');
 
 const DELAY_MS = 3 * 24 * 3600 * 1000;
@@ -69,6 +69,7 @@ function removeNow(u) {
   chat.removeAllFrom(id);
   chat.scrubName(u.username);   // race results in the public room that name this player
   pushSubs.removeAll(id);
+  fcmTokens.removeAll(id);
   const run = (text, ...args) => sql.prepare(text).run(...args);
   run('DELETE FROM notifications WHERE user_id = ?', id);
   run('DELETE FROM reset_tokens WHERE user_id = ?', id);

@@ -3,8 +3,9 @@
 // Every alert goes to the player's in-app inbox (the bell) and, if they switched it on, to their phone or browser as a push.
 // Guards against spam: the same sender can alert the same player about the same kind of event once a minute,
 // and nobody gets more than 30 alerts an hour. A player can switch all alerts off.
-const { db, inbox, pushSubs } = require('./db');
+const { db, inbox, pushSubs, fcmTokens } = require('./db');
 const Push = require('./push');
+const Fcm = require('./fcm');
 
 const KEEP = 30;
 const PAIR_GAP_MS = 60_000;
@@ -23,6 +24,12 @@ function allowed(from, to, kind) {
   return true;
 }
 
+// The same alert to the player's phones that have the Android app (does nothing until FCM_SERVICE_ACCOUNT is set).
+function toPhones(userId, m) {
+  if (!Fcm.configured()) return;
+  for (const token of fcmTokens.of(userId)) Fcm.enqueue(token, m, (r) => { if (r === 'gone') fcmTokens.remove(token); });
+}
+
 // n: { kind, title, body, url, from }
 function notify(toId, n) {
   try {
@@ -36,6 +43,7 @@ function notify(toId, n) {
     for (const s of subs) {
       Push.send(s, { title, body, url, tag: n.kind + ':' + url }).then((r) => { if (r === 'gone') pushSubs.remove(s.endpoint); }).catch(() => {});
     }
+    toPhones(toId, { title, body, url, tag: n.kind });
     return true;
   } catch (e) { console.error('[notify]', e.message); return false; }
 }
@@ -56,6 +64,7 @@ function broadcast(n) {
           for (const s of pushSubs.of(u.id)) {
             Push.send(s, { title, body, url, tag: n.kind + ':' + url }).then((r) => { if (r === 'gone') pushSubs.remove(s.endpoint); }).catch(() => {});
           }
+          toPhones(u.id, { title, body, url, tag: n.kind });
           sent++;
         } catch (e) { console.error('[broadcast]', e.message); }
       }

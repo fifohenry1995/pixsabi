@@ -1,0 +1,27 @@
+UPDATE 134 - v2.75.0 - Between-levels (interstitial) adverts in the Android app, with safety rules built in
+
+WHAT CHANGED
+- In the Android app only, a full-screen advert can appear when a level is finished. The game decides when; the app only shows it when asked.
+- Safety rules (public/js/adgate.js), written to follow Google AdMob and Google Play guidance:
+  * Only on "level complete" screens (picture levels, word search, sliding puzzle, daily puzzle). Never during a question, timer, race, live contest, chat or purchase.
+  * Never when the app opens or closes, never after the Back button.
+  * At most one advert every 3 levels, at least 3 minutes apart, at most 8 a day (Lagos day).
+  * None in a player's first 30 minutes or first 5 levels.
+  * None within 3 minutes of a rewarded advert (Get coins / bonus), so two adverts never come back to back.
+  * A short "Level complete! Loading your results..." screen shows for 1.5 seconds first, so a quick tap never lands on the advert.
+  * If the app has no advert ready within 6 seconds the game simply carries on. A failed advert is never counted.
+  * The website never shows it. The player's record is kept on the phone (ns_adgate).
+- Server switch: set INTERSTITIAL_ADS=off on Railway to turn it off for every app without rebuilding. GET /api/reward now also returns { interstitial: true|false }.
+- New script scripts/adgate-test.js (8 checks) added to npm test.
+
+SKETCHWARE (new step 11 in the guide)
+- Add showInterstitial() to the JavaScript interface from step 10B.
+- Make a More Block named showinterstitial (small letters) with the Interstitial advert code. It uses Google's test ID until you put in your own Interstitial ad unit ID.
+- The app tells the page with pixsabiInterstitialShown(), pixsabiInterstitialDone() or pixsabiInterstitialFailed().
+
+NOTES
+- Not tested on a real phone with a real advert. Test with Google's test ID first.
+- Never tap your own live adverts.
+- The numbers (3 levels, 3 minutes, 8 a day) are in public/js/adgate.js, RULES.
+
+FILES: public/js/adgate.js (new), public/js/app.js, public/index.html, public/sw.js (cache v110), public/css/style.css, src/routes/rewards.js, scripts/adgate-test.js, package.json (2.75.0), docs.

@@ -1733,3 +1733,11 @@ FILES: see docs/UPDATE-132-ad-coins-update.txt (cache v108)
 UPDATE 133 - v2.74.0 - Optional bonus advert (+10 coins) on the level-complete screen in the Android app, same 10-a-day limit.
 
 FILES: see docs/UPDATE-133-bonus-ad-after-level-update.txt (cache v109)
+
+UPDATE 134 - v2.75.0 - Between-levels (interstitial) adverts in the Android app: only at level complete, every 3rd level, 3 minutes apart, 8 a day, off switch INTERSTITIAL_ADS=off.
+
+FILES: see docs/UPDATE-134-interstitial-ads-update.txt (cache v110)
+
+UPDATE 135 - v2.76.0 - Phone notifications for the Android app (Firebase Cloud Messaging): admin alert to everyone also reaches app phones; FCM_SERVICE_ACCOUNT secret; 5 alerts a day cap.
+
+FILES: see docs/UPDATE-135-phone-notifications-update.txt (cache v111)
