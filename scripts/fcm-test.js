@@ -116,6 +116,19 @@ Fcm.setTransport(async (url, headers, body) => {
   await call('POST /api/admin/announcements', boss, WEB, { title: 'No alert', body: 'B' });   // plain posts are not capped
   ok('admin status line works and alerts to everyone are capped at 5 a day (plain posts are not)');
 
+  // 8. the admin test button says what Google answered
+  process.env.FCM_SERVICE_ACCOUNT = Buffer.from(JSON.stringify({ project_id: 'pixsabi-test', client_email: 'svc@pixsabi-test.iam.gserviceaccount.com', private_key: pem })).toString('base64'); Fcm.reset();
+  await fails(404, () => call('POST /api/admin/push-test', a, WEB));
+  let t = await call('POST /api/admin/push-test', boss, WEB); assert.strictEqual(t.devices, 0);
+  fcmTokens.put(boss.id, tok('t'));
+  t = await call('POST /api/admin/push-test', boss, WEB); assert.strictEqual(t.devices, 1); assert.strictEqual(t.results[0].result, 'ok');
+  const keep = Fcm.setTransport; let denied = true;
+  Fcm.setTransport(async (url) => url.includes('oauth2') ? { status: 200, json: { access_token: 'x', expires_in: 3600 } } : { status: 403, json: { error: { status: 'PERMISSION_DENIED', message: 'Firebase Cloud Messaging API has not been used in project 123 before or it is disabled.' } } });
+  Fcm.reset(); process.env.FCM_SERVICE_ACCOUNT = Buffer.from(JSON.stringify({ project_id: 'pixsabi-test', client_email: 'svc@pixsabi-test.iam.gserviceaccount.com', private_key: pem })).toString('base64');
+  t = await call('POST /api/admin/push-test', boss, WEB);
+  assert.strictEqual(t.results[0].result, 'failed'); assert.strictEqual(t.results[0].status, 403); assert.ok(/disabled/.test(t.results[0].message));
+  ok('the admin test button reports "sent OK" or the exact reason Google gave');
+
   console.log(`\n${passed} checks passed`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

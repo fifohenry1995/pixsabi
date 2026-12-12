@@ -1,0 +1,16 @@
+UPDATE 136 - v2.76.1 - "Send a test to my phone" button and clear reasons when a phone notification fails
+
+WHAT CHANGED
+- New admin button in Announcements: "Send a test to my phone". It sends one test notification to your own registered phone(s) and tells you what Google answered:
+  * "Sent to Google OK" = the server side works; if nothing shows on the phone the problem is inside the app (see below).
+  * "No phone is registered for your account yet" = the app has not given the server its token (log in as admin in the app, finish one level, allow notifications).
+  * "Google answered: 403 ... Firebase Cloud Messaging API ... disabled" etc. = the exact reason, for example the FCM API is off in Google Cloud, or a wrong service key.
+- The server now writes one line to the Railway log when a send fails ([fcm] send failed (status): reason), at most once a minute.
+- New route POST /api/admin/push-test (admin only). fcm-test.js now has 8 checks.
+
+IF THE TEST SAYS "SENT OK" BUT THE PHONE SHOWS NOTHING
+- Google accepted it, so the phone app is not showing it. The usual cause in Sketchware is that the Firebase messaging receiver is missing from the app's AndroidManifest.
+  See the Sketchware guide, step 12, note about the manifest.
+- Also check the phone: Settings > Apps > PixSabi > Notifications is allowed, battery saver is off for PixSabi, and close the app fully before testing.
+
+FILES: src/fcm.js, src/routes/announce.js, public/js/admin.js, public/sw.js (cache v112), scripts/fcm-test.js, package.json (2.76.1), docs.

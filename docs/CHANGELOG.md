@@ -1741,3 +1741,7 @@ FILES: see docs/UPDATE-134-interstitial-ads-update.txt (cache v110)
 UPDATE 135 - v2.76.0 - Phone notifications for the Android app (Firebase Cloud Messaging): admin alert to everyone also reaches app phones; FCM_SERVICE_ACCOUNT secret; 5 alerts a day cap.
 
 FILES: see docs/UPDATE-135-phone-notifications-update.txt (cache v111)
+
+UPDATE 136 - v2.76.1 - Admin "Send a test to my phone" button; failed phone sends now say why (and are logged).
+
+FILES: see docs/UPDATE-136-push-test-button-update.txt (cache v112)

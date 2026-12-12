@@ -719,6 +719,21 @@
         ? `Phone notifications for the Android app are on. ${r.devices} phone${r.devices === 1 ? '' : 's'} registered. You can send at most ${r.perDay} alerts to everyone a day.`
         : 'Phone notifications for the Android app are not set up yet (add FCM_SERVICE_ACCOUNT on the server). Browser and bell alerts still work.';
     }).catch(() => {});
+    const testBtn = h('button', { class: 'btn alt', type: 'button' }, 'Send a test to my phone');
+    testBtn.addEventListener('click', async () => {
+      testBtn.disabled = true;
+      try {
+        const r = await api('/admin/push-test', { method: 'POST', body: {} });
+        if (!r.phones) toast('Phone notifications are not set up on the server yet (FCM_SERVICE_ACCOUNT).', true);
+        else if (!r.devices) toast('No phone is registered for your account yet. Open the app, log in as admin and finish one level.', true);
+        else {
+          const bad = r.results.filter((x) => x.result !== 'ok');
+          if (!bad.length) toast(`Sent to Google OK (${r.devices} phone${r.devices === 1 ? '' : 's'}). It should show within a few seconds.`);
+          else toast(`Google answered: ${bad[0].status} ${bad[0].message || bad[0].result}`, true);
+        }
+      } catch (e) { toast(e.message, true); }
+      testBtn.disabled = false;
+    });
     const load = async () => { try { draw((await api('/announcements')).items); } catch { /* ignore */ } };
     post.addEventListener('click', async () => {
       post.disabled = true;
@@ -733,7 +748,7 @@
     return h('section', { class: 'adm-ads' },
       h('h2', {}, 'Announcements'),
       h('p', { class: 'adm-hint' }, 'Shows on the Announcements page and on every player\'s home screen, with an ADMIN tag next to your name. You can also post it in the chat and send an alert (bell and phone notification) to everyone.'),
-      pushNote,
+      pushNote, h('div', { class: 'field' }, testBtn),
       h('div', { class: 'field' }, title), h('div', { class: 'field' }, body),
       h('div', { class: 'field adm-check' }, inChat, h('label', { for: 'an-chat' }, 'Also post in the chat room')),
       h('div', { class: 'field adm-check' }, alertAll, h('label', { for: 'an-alert' }, 'Send an alert to everyone')),

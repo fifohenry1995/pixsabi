@@ -4,6 +4,7 @@
 //  * POST   /api/announcements/seen   mark them all as seen
 //  * POST   /api/admin/announcements  admin: { title, body, chat: bool, alert: bool }  post one (optionally also in chat / as an alert to everyone)
 //  * GET    /api/admin/push-status    admin: is phone notification set up, and how many phones are registered
+//  * POST   /api/admin/push-test      admin: send a test notification to your own phone and see Google's answer
 //  * DELETE /api/admin/announcements/:id   admin: remove one
 const { db, chat, announce, save, avatarUrl, fcmTokens } = require('../db');
 const { HttpError } = require('../util');
@@ -67,6 +68,21 @@ module.exports = ({ route }) => {
   route('GET', '/api/admin/push-status', (ctx) => {
     needAdmin(ctx);
     return { phones: Fcm.configured(), devices: fcmTokens.total(), perDay: ALERTS_PER_DAY };
+  }, { auth: true });
+
+  // Sends one test notification to the admin's own phone(s) and says what Google answered.
+  route('POST', '/api/admin/push-test', async (ctx) => {
+    needAdmin(ctx);
+    if (!Fcm.configured()) return { phones: false, devices: 0, results: [] };
+    const tokens = fcmTokens.of(ctx.user.id);
+    const results = [];
+    for (const token of tokens) {
+      const info = {};
+      const r = await Fcm.send(token, { title: 'PixSabi test', body: 'If you can read this, phone notifications work.', url: '#/', tag: 'test' }, info);
+      if (r === 'gone') fcmTokens.remove(token);
+      results.push({ result: r, status: info.status || 0, message: info.message || '' });
+    }
+    return { phones: true, devices: tokens.length, results };
   }, { auth: true });
 
   route('DELETE', '/api/admin/announcements/:id', (ctx) => {

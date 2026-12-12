@@ -67,9 +67,17 @@ async function accessToken() {
 const tokenOk = (t) => typeof t === 'string' && t.length >= 50 && t.length <= 400 && /^[\w:.-]+$/.test(t);
 
 // Sends one message to one phone. Resolves 'ok', 'gone' (delete this token) or 'failed'.
-async function send(token, m) {
+let lastLog = 0;
+function why(info, status, message) {
+  info.status = status; info.message = String(message || '').slice(0, 300);
+  if (Date.now() - lastLog > 60000) { lastLog = Date.now(); console.log(`[fcm] send failed (${status}): ${info.message}`); }
+}
+// info (optional) is filled with { status, message } when a send does not work, so the admin test button can say why.
+async function send(token, m, info) {
+  info = info || {};
   const a = readAccount();
-  if (!a || !tokenOk(token)) return a ? 'gone' : 'failed';
+  if (!a) { why(info, 0, 'FCM_SERVICE_ACCOUNT is not set'); return 'failed'; }
+  if (!tokenOk(token)) { why(info, 0, 'the phone token is not valid'); return 'gone'; }
   try {
     const message = {
       token,
@@ -84,12 +92,13 @@ async function send(token, m) {
       if (r.status === 401 && retry) { tokenCache = null; return run(false); }
       const err = (r.json && r.json.error) || {};
       const codes = JSON.stringify(err.details || '') + String(err.status || '');
+      why(info, r.status, (err.status ? err.status + ': ' : '') + (err.message || 'no details'));
       if (r.status === 404 || /UNREGISTERED/.test(codes)) return 'gone';
       if (r.status === 400 && /registration token/i.test(String(err.message || ''))) return 'gone';
       return 'failed';
     };
     return await run(true);
-  } catch (e) { return 'failed'; }
+  } catch (e) { why(info, 0, e.message); return 'failed'; }
 }
 
 // A small queue so a broadcast to thousands of phones goes out a few at a time.
