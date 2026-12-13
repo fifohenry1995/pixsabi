@@ -18,12 +18,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 function site() {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(SITE_FILE, 'utf8')); } catch { /* use the defaults below */ }
+  // Railway variables win over the file, so the details can be set without touching the volume.
+  const E = process.env;
   return {
-    businessName: String(cfg.businessName || 'YOUR BUSINESS NAME'),
-    contactEmail: String(cfg.contactEmail || 'hello@yourdomain.com'),
-    address: String(cfg.address || 'YOUR ADDRESS, Nigeria'),
-    website: String(cfg.website || 'https://yourdomain.com'),
-    effectiveDate: String(cfg.effectiveDate || ''),
+    businessName: String(E.SITE_BUSINESS_NAME || cfg.businessName || 'YOUR BUSINESS NAME'),
+    contactEmail: String(E.SITE_CONTACT_EMAIL || cfg.contactEmail || 'hello@yourdomain.com'),
+    address: String(E.SITE_ADDRESS || cfg.address || 'YOUR ADDRESS, Nigeria'),
+    website: String(E.SITE_WEBSITE || cfg.website || 'https://yourdomain.com'),
+    effectiveDate: String(E.SITE_EFFECTIVE_DATE || cfg.effectiveDate || ''),
   };
 }
 const isDraft = (c) => /YOUR BUSINESS NAME|yourdomain\.com|YOUR ADDRESS/.test(`${c.businessName} ${c.contactEmail} ${c.address} ${c.website}`);

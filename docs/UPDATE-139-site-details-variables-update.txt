@@ -1,0 +1,19 @@
+UPDATE 139 - v2.76.4 - Set your business details for the Privacy page from Railway Variables
+
+WHY
+The privacy, about and disclaimer pages still show {{BUSINESS_NAME}}-style details from content/site.json, and on Railway that file lives on the
+volume (copied once), so editing it in GitHub does nothing. Google Play needs a real privacy page link.
+
+WHAT CHANGED
+- src/pages.js: these Railway variables now win over site.json:
+    SITE_BUSINESS_NAME   e.g. PixSabi Games   (your real business or your own name)
+    SITE_CONTACT_EMAIL   e.g. hello@yourdomain.com  (an email you really read)
+    SITE_ADDRESS         e.g. 12 Example Street, Ikeja, Lagos, Nigeria
+    SITE_WEBSITE         e.g. https://your-game-address (your game's public address)
+    SITE_EFFECTIVE_DATE  e.g. 13 December 2026
+- scripts/site-env-test.js (new, 1 check) added to npm test. No restart of data needed; just redeploy.
+
+HOW (after pushing this update)
+1. Railway > your service > Variables > New Variable: add the five above, one by one. Railway redeploys by itself.
+2. Open https://YOUR-GAME-ADDRESS/privacy : the yellow "Reminder for the site owner" is gone and your details show.
+3. Use that /privacy link in Google Play (privacy policy field and Data safety). Have a Nigerian lawyer read the pages.

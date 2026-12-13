@@ -1753,3 +1753,7 @@ FILES: see docs/UPDATE-137-data-only-push-update.txt (cache v113)
 UPDATE 138 - v2.76.3 - Alerts page in the Android app now says phone alerts are on (no "browser cannot show alerts", no empty button).
 
 FILES: see docs/UPDATE-138-app-alerts-wording-update.txt (cache v114)
+
+UPDATE 139 - v2.76.4 - Business details for the legal pages can now be set from Railway Variables (SITE_BUSINESS_NAME, SITE_CONTACT_EMAIL, SITE_ADDRESS, SITE_WEBSITE, SITE_EFFECTIVE_DATE).
+
+FILES: see docs/UPDATE-139-site-details-variables-update.txt (cache v115)
