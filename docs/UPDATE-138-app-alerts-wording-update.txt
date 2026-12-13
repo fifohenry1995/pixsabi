@@ -1,0 +1,9 @@
+UPDATE 138 - v2.76.3 - Alerts page wording inside the Android app
+
+WHAT CHANGED
+- In the Android app the Alerts page no longer says "This browser cannot show alerts" and no longer shows an empty button.
+  It now says "Alerts reach this phone, even when the game is closed." (or "Alerts are off. Tick the box below..." when switched off).
+- public/js/app.js (viewAlerts), public/css/style.css (.btn[hidden] now really hides).
+- Web browsers are unchanged.
+
+FILES: public/js/app.js, public/css/style.css, public/sw.js (cache v114), package.json (2.76.3), docs.

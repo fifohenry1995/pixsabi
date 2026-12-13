@@ -334,6 +334,7 @@
     const status = h('p', { class: 'muted' });
     const btn = h('button', { class: 'btn', type: 'button' });
     const paintDevice = (on) => {
+      if (IN_APP) { status.textContent = master.checked ? 'Alerts reach this phone, even when the game is closed.' : 'Alerts are off. Tick the box below to get them on this phone.'; btn.hidden = true; return; }
       if (ios && !pushSupported()) { status.textContent = 'On iPhone, alerts need the app on your Home Screen: tap Share, then Add to Home Screen, then open PixSabi from there and come back to this page.'; btn.hidden = true; return; }
       if (!pushSupported()) { status.textContent = 'This browser cannot show alerts. You will still see them here and in the game when it is open.'; btn.hidden = true; return; }
       if (perm === 'denied' && !on) { status.textContent = 'Notifications are blocked for this site. Allow them in your browser or phone settings, then come back and tap Turn on.'; }
@@ -347,13 +348,13 @@
         btn.disabled = false;
       };
     };
-    paintDevice(!!dev && r.push);
-
     const master = h('input', { type: 'checkbox', id: 'alerts-on', checked: r.enabled ? true : null });
     master.addEventListener('change', async () => {
-      try { await api('/notifications/settings', { method: 'POST', body: { enabled: master.checked } }); NS.toast(master.checked ? 'Alerts are on' : 'All alerts are off'); if (!master.checked) { alerts.push = false; paintDevice(false); } }
+      try { await api('/notifications/settings', { method: 'POST', body: { enabled: master.checked } }); NS.toast(master.checked ? 'Alerts are on' : 'All alerts are off'); if (!master.checked) { alerts.push = false; } paintDevice(!!dev && alerts.push); }
       catch (e) { master.checked = !master.checked; NS.toast(e.message, true); }
     });
+
+    paintDevice(!!dev && r.push);
 
     const list = h('div', { class: 'alert-list' });
     for (const n of r.items) {

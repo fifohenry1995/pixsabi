@@ -1749,3 +1749,7 @@ FILES: see docs/UPDATE-136-push-test-button-update.txt (cache v112)
 UPDATE 137 - v2.76.2 - Phone notifications sent as data-only messages (high priority) so the app shows them itself and they work with Target SDK 35.
 
 FILES: see docs/UPDATE-137-data-only-push-update.txt (cache v113)
+
+UPDATE 138 - v2.76.3 - Alerts page in the Android app now says phone alerts are on (no "browser cannot show alerts", no empty button).
+
+FILES: see docs/UPDATE-138-app-alerts-wording-update.txt (cache v114)
