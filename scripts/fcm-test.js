@@ -53,7 +53,7 @@ Fcm.setTransport(async (url, headers, body) => {
   assert.strictEqual(sent.url, 'https://fcm.googleapis.com/v1/projects/pixsabi-test/messages:send');
   assert.strictEqual(sent.headers.Authorization, 'Bearer tok-1');
   const msg = JSON.parse(sent.body).message;
-  assert.deepStrictEqual([msg.notification.title, msg.notification.body, msg.data.url], ['Hi', 'There', '#/news']);
+  assert.deepStrictEqual([msg.data.title, msg.data.body, msg.data.url], ['Hi', 'There', '#/news']);
   await Fcm.send(tok('b'), { title: 't', body: 'b' });
   assert.strictEqual(signIns, 1, 'the access token is reused');
   ok('sends with a signed Google sign-in and reuses the access token');

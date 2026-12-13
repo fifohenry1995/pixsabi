@@ -1,0 +1,71 @@
+UPDATE 137 - v2.76.2 - Phone notifications that work with Target SDK 35 (data-only messages)
+
+WHY
+With the old Firebase messaging library (19.0.0), the library builds the notification itself and Android 12+ refuses it
+("Strongly consider using FLAG_IMMUTABLE") when Target SDK is 31 or higher. Google Play needs Target SDK 35.
+
+WHAT CHANGED (server only)
+- src/fcm.js now sends DATA-ONLY messages (title, body, url, tag in "data", priority HIGH) instead of a "notification" block.
+  The library no longer shows anything itself, so it cannot crash. A small service inside the app shows it (below).
+- scripts/fcm-test.js updated. No website/page changes. Railway: just push, no new variables.
+
+IN SKETCHWARE PRO (HomeActivity project, package com.pixsabi.apk)
+1. Use the BUILT-IN Firebase (the 19.0.0 one that registers fine). Remove the local firebase-messaging 23.4.1 and the manual
+   manifest block. Keep the Cloud Message component (cloudmessage1) and your getpushtoken block.
+2. Add a Java file: in the project menu open "Java manager" (name may differ), add a new file called PixFcmService.java with:
+
+package com.pixsabi.apk;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.os.Build;
+import com.google.firebase.messaging.FirebaseMessagingService;
+import com.google.firebase.messaging.RemoteMessage;
+import java.util.Map;
+
+public class PixFcmService extends FirebaseMessagingService {
+    @Override
+    public void onMessageReceived(RemoteMessage message) {
+        try {
+            Map<String, String> d = message.getData();
+            String title = d.get("title");
+            String body = d.get("body");
+            if (title == null || title.length() == 0) title = "PixSabi";
+            if (body == null) body = "";
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            String channel = "pixsabi_alerts";
+            if (Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(new NotificationChannel(channel, "PixSabi alerts", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            Intent open = new Intent(this, HomeActivity.class);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
+            PendingIntent pi = PendingIntent.getActivity(this, 0, open, flags);
+            Notification.Builder b = (Build.VERSION.SDK_INT >= 26)
+                ? new Notification.Builder(this, channel) : new Notification.Builder(this);
+            b.setContentTitle(title).setContentText(body)
+             .setSmallIcon(android.R.drawable.ic_dialog_info)
+             .setContentIntent(pi).setAutoCancel(true);
+            nm.notify((int) (System.currentTimeMillis() % 100000), b.build());
+        } catch (Throwable t) { }
+    }
+}
+
+3. In Manifest manager > App components, add ONE service (nothing else):
+
+<service
+    android:name="com.pixsabi.apk.PixFcmService"
+    android:exported="false">
+    <intent-filter android:priority="100">
+        <action android:name="com.google.firebase.MESSAGING_EVENT" />
+    </intent-filter>
+</service>
+
+4. Target SDK 35, build, open the app, sign in, earn a point, then admin > "Send a test to my phone".
+   If HomeActivity is not the launcher class name, change HomeActivity in the Java file to your launcher activity.
+
+SECURITY: never share the Firebase service-account key.

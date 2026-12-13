@@ -81,9 +81,9 @@ async function send(token, m, info) {
   try {
     const message = {
       token,
-      notification: { title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 140) },
-      data: { url: String(m.url || '#/').slice(0, 100) },
-      android: { priority: 'NORMAL', ttl: '86400s', notification: { tag: String(m.tag || 'pixsabi').slice(0, 60) } },
+      // Data only: the app's own small service shows the notification, so it also works on Android 12+ with Target SDK 35.
+      data: { title: String(m.title).slice(0, 80), body: String(m.body).slice(0, 140), url: String(m.url || '#/').slice(0, 100), tag: String(m.tag || 'pixsabi').slice(0, 60) },
+      android: { priority: 'HIGH', ttl: '86400s' },
     };
     const run = async (retry) => {
       const r = await transport(`https://${SEND_HOST}/v1/projects/${encodeURIComponent(a.project)}/messages:send`,

@@ -1745,3 +1745,7 @@ FILES: see docs/UPDATE-135-phone-notifications-update.txt (cache v111)
 UPDATE 136 - v2.76.1 - Admin "Send a test to my phone" button; failed phone sends now say why (and are logged).
 
 FILES: see docs/UPDATE-136-push-test-button-update.txt (cache v112)
+
+UPDATE 137 - v2.76.2 - Phone notifications sent as data-only messages (high priority) so the app shows them itself and they work with Target SDK 35.
+
+FILES: see docs/UPDATE-137-data-only-push-update.txt (cache v113)
