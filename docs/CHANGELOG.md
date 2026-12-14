@@ -1797,3 +1797,7 @@ FILES: see docs/UPDATE-147-circle-play-link-update.txt (cache v123)
 UPDATE 148 - v2.82.1 - In the Android app, WhatsApp buttons copy the message instead of showing an error page.
 
 FILES: see docs/UPDATE-148-app-whatsapp-fix-update.txt (cache v124)
+
+UPDATE 149 - v2.82.2 - Privacy page: Paystack removed, wording says payments are website only.
+
+FILES: see docs/UPDATE-149-privacy-payment-wording-update.txt (cache v125)

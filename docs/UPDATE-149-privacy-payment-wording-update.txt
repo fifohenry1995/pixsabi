@@ -1,0 +1,3 @@
+UPDATE 149 - v2.82.2 - Privacy page no longer names Paystack. It now says a payment provider takes payments for coins on the website only, and that the Android app takes no payments.
+
+FILES: pages/privacy.html, package.json, public/sw.js (cache v125)
