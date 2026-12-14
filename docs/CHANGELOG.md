@@ -1757,3 +1757,31 @@ FILES: see docs/UPDATE-138-app-alerts-wording-update.txt (cache v114)
 UPDATE 139 - v2.76.4 - Business details for the legal pages can now be set from Railway Variables (SITE_BUSINESS_NAME, SITE_CONTACT_EMAIL, SITE_ADDRESS, SITE_WEBSITE, SITE_EFFECTIVE_DATE).
 
 FILES: see docs/UPDATE-139-site-details-variables-update.txt (cache v115)
+
+UPDATE 140 - v2.77.0 - Report and Block: players can report messages/players and block players; admin sees a Player reports list.
+
+FILES: see docs/UPDATE-140-report-and-block-update.txt (cache v116)
+
+UPDATE 141 - v2.78.0 - Google Play link: set PLAY_STORE_URL on Railway and the get-the-app buttons and every share message point to Google Play.
+
+FILES: see docs/UPDATE-141-google-play-link-update.txt (cache v117)
+
+UPDATE 141 - v2.78.0 - Invite friends to the Google Play app: Play link leads the invite message, tagged for Play Console, "Invited by a friend" box at sign-up, progress bar for 20 friends.
+
+FILES: see docs/UPDATE-141-play-invite-update.txt (cache v117)
+
+UPDATE 142 - v2.79.0 - Daily Five (5 tasks x 10 coins + 50 bonus) and free races (entry fee removed).
+
+FILES: see docs/UPDATE-142-daily-five-and-free-races-update.txt (cache v118)
+
+UPDATE 143 - v2.80.0 - My Circle: friend groups with share link/code, owner can remove members, circle chat (also during races), free circle contests that alert everyone.
+
+FILES: see docs/UPDATE-143-my-circle-update.txt (cache v119)
+
+UPDATE 144 - v2.80.1 - Smaller welcome bar on Home (picture, text, margins).
+
+FILES: see docs/UPDATE-144-smaller-welcome-update.txt (cache v120)
+
+UPDATE 145 - v2.81.0 - Daily rival: 8am morning alert, pop-up returns up to 3 times a day.
+
+FILES: see docs/UPDATE-145-rival-alerts-update.txt (cache v121)

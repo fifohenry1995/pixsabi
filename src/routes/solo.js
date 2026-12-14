@@ -104,10 +104,11 @@ module.exports = ({ route }) => {
     const done = solvedIn(u, p.category);
     const chest = done % CHEST_EVERY === 0 ? CHEST_COINS : 0;
     u.coins += chest;
+    const dailyFive = require('../dailyfive').complete(u, p.category === 'Universal' ? 'universal' : 'naija');
     const inviteBonus = require('./invites').firstSolve(u);
     save();
     return require('../premium').gate(u, {
-      correct: true, answer: p.answer, fact: p.fact, earned, coins_earned: SOLVE_COINS + chest,
+      dailyFive, correct: true, answer: p.answer, fact: p.fact, earned, coins_earned: SOLVE_COINS + chest,
       chest: { opened: chest, every: CHEST_EVERY, bonus: CHEST_COINS, toGo: CHEST_EVERY - (done % CHEST_EVERY || CHEST_EVERY) || CHEST_EVERY },
       category: p.category, inviteBonus, ...statsOf(u, p.category),
     });

@@ -1,0 +1,23 @@
+UPDATE 142 - v2.79.0 - Daily Five, and races are free for everybody
+
+DAILY FIVE (Daily page + a card on Home)
+- Five tasks every Lagos day: Naija puzzle, Universal puzzle, Word search, Sliding picture, and one Naija vibe quiz question
+  (from the Naija Culture quiz category).
+- Each task pays 10 coins, once a day. Finish all of them and you get a 50 coin bonus. Players are told about the bonus on the Home card,
+  at the top of the Daily page, and by a message when they finish a task.
+- The four game tasks are done by solving one level in that game as usual (a Naija level, a Universal level, one word search, one sliding picture).
+- The quiz question: same question for everybody, ONE try a day, right answer = task done.
+- The quiz task needs "Quiz categories are open to players" (Admin) and at least one question in Naija Culture. While that is locked the card shows
+  "Coming soon" and the bonus is paid for the other four.
+- The old Daily puzzle (streak, 25 coins and points) is unchanged and sits below the Daily Five.
+- Total from Daily Five: 100 coins a day (5 x 10 + 50). Ads stay at 100 a day.
+- IMPORTANT: add more Sliding pictures in Admin (only 2 exist), or this task will run out of levels.
+
+RACES ARE FREE
+- The entry fee (and the winner's 70% / game's 30%) is gone. Anything sent with an entry fee is ignored; creating and joining take no coins.
+- Races that were still waiting with an entry fee are refunded once (players get a message) and become free. Races already running finish under their old rules.
+- The Admin "Entry fee for races" box is removed. The Disclaimer already says no coins are paid in or won in a race.
+
+FILES: src/dailyfive.js, src/routes/dailyfive.js (new); src/routes/solo.js, wordsearch.js, slide.js (task hooks); src/routes/challenges.js, admin.js,
+auth.js (free races); public/js/app.js, public/js/admin.js, public/css/style.css; sw.js cache v118; package.json 2.79.0;
+scripts/dailyfive-test.js (new, 7 checks) and updated tests (entryfee-test now covers free races + devices, group, home, announce, wordsearch, smoke).

@@ -1,0 +1,22 @@
+UPDATE 141 - v2.78.0 - Invite friends to download the app from Google Play
+
+WHAT CHANGED
+- Invite page: when the Google Play link is set, the WhatsApp message and the "Copy Google Play link" button lead with the Play link
+  (tagged ?referrer=utm_source=pixsabi&utm_medium=invite&utm_campaign=<your username>, so Play Console can show installs from invites),
+  tell the friend to type your username under "Invited by a friend" when they sign up, and still include the web link as a second option.
+- Progress bar "x of 20 invited so far" (the existing rule: 50 coins each for up to 20 friends, max 5 a day).
+- Sign-up form: new optional "Invited by a friend?" box (filled in automatically when the friend came from a web invite link), because a
+  friend who installs from Google Play has no link to remember. A wrong name is ignored.
+- Web "Get the Android app" cards, the Play badge and every share message already use the Play link (since update 77-ish); nothing else changes.
+- Files: public/js/app.js, public/css/style.css, public/sw.js (v117), package.json (2.78.0).
+
+TO TURN IT ON (after the app is live on Google Play)
+1. Railway > Variables > PLAY_STORE_URL = https://play.google.com/store/apps/details?id=com.pixsabi.apk   (or just com.pixsabi.apk)
+2. Wait for the redeploy. The website then shows "Get the Android app on Google Play", and every challenge/result/invite share message carries the link.
+   Until the app is public the variable must stay empty (a link to an unpublished app shows "not found").
+
+GROWTH TIPS (all policy-safe)
+- Never pay or reward players for a rating or review (Google Play bans it). Inviting friends is fine.
+- Put the Play link in your WhatsApp status, Facebook/Instagram bio, TikTok and in your email signature.
+- Play Console > Statistics / Acquisition shows installs by source; invites appear as source "pixsabi".
+- Give the store listing 4-8 real screenshots, a short clear first line, and answer reviews politely.

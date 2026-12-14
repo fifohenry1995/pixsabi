@@ -1,0 +1,3 @@
+UPDATE 144 - v2.80.1 - Smaller welcome bar on Home: smaller picture, name, subtitle and margins.
+
+FILES: public/css/style.css, package.json, public/sw.js (cache v120)

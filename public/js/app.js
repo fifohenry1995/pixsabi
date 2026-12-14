@@ -130,6 +130,10 @@
       }
       throw err;
     }
+    if (data && data.dailyFive) {
+      const d = data.dailyFive;
+      setTimeout(() => NS.toast(d.bonus ? `Daily Five complete! +${d.coins} coins and a ${d.bonus}-coin bonus.` : `Daily Five: ${d.name} done, +${d.coins} coins (${d.count} of ${d.total}).`), 600);
+    }
     return data;
   }
 
@@ -151,6 +155,29 @@
   const spinner = () => h('div', { class: 'spinner' }, 'Loading...');
   const go = (hash) => { location.hash = hash; };
   const profileLink = (name) => '#/u/' + encodeURIComponent(name);
+
+  // ---------- report and block ----------
+  const REPORT_REASONS = ['Spam', 'Abuse or harassment', 'Inappropriate content', 'Other'];
+  function reportDialog(username, messageId) {
+    let close = () => {};
+    let reason = REPORT_REASONS[0];
+    const err = h('div', { class: 'error', role: 'alert' });
+    const choices = h('div', { class: 'stack' }, REPORT_REASONS.map((r, i) => h('label', { class: 'radio-row', for: 'rep-' + i },
+      h('input', { type: 'radio', name: 'rep-reason', id: 'rep-' + i, value: r, checked: i === 0 ? true : null, onchange: () => { reason = r; } }), ' ' + r)));
+    const send = h('button', { class: 'btn block', type: 'button' }, 'Send report');
+    send.addEventListener('click', async () => {
+      send.disabled = true; err.textContent = '';
+      try { await api('/report', { method: 'POST', body: { username, reason, messageId: messageId || undefined } }); close(); NS.toast('Thanks. Our team will look at it.'); }
+      catch (e) { err.textContent = e.message; send.disabled = false; }
+    });
+    close = showDialog([h('h2', {}, `Report ${username}`), h('p', { class: 'muted' }, 'Tell us what is wrong. We read every report.'), choices, err, send,
+      h('button', { class: 'btn alt block', type: 'button', onclick: () => close() }, 'Cancel')]);
+  }
+  async function blockPlayer(username, after) {
+    if (!window.confirm(`Block ${username}? You will not see their messages or get alerts from them, and they cannot message you. You can unblock them under Me, Blocked players.`)) return;
+    try { await api('/blocks', { method: 'POST', body: { username } }); NS.toast(`${username} is blocked`); if (after) after(); }
+    catch (e) { NS.toast(e.message, true); }
+  }
 
   // A player's picked picture (or an old photo), or a coloured circle with their first letter when they have none.
   const AVATAR_COLORS = ['#0a7b45', '#2540c8', '#c8281c', '#7a3db8', '#b35a00', '#00758f'];
@@ -537,8 +564,26 @@
     });
     return h('div', { class: 'card' }, eForm, h('hr', { class: 'acc-hr' }), pForm,
       h('hr', { class: 'acc-hr' }), rForm,
+      h('hr', { class: 'acc-hr' }), blockedBox(),
       h('hr', { class: 'acc-hr' }), dForm,
       h('hr', { class: 'acc-hr' }), legalLinks('legal-links'));
+  }
+
+  // Players I blocked, with a way to unblock them.
+  function blockedBox() {
+    const list = h('div', { class: 'stack' }, h('p', { class: 'muted' }, 'Loading...'));
+    const draw = (rows) => {
+      list.textContent = '';
+      if (!rows.length) { list.append(h('p', { class: 'muted' }, 'You have not blocked anybody. To block someone, tap Block next to their message or on their profile.')); return; }
+      for (const b of rows) {
+        list.append(h('div', { class: 'row' }, h('span', {}, b.username),
+          h('button', { class: 'btn alt small', type: 'button', onclick: async () => {
+            try { const r = await api('/blocks/' + encodeURIComponent(b.username), { method: 'DELETE' }); draw(r.blocked); NS.toast(`${b.username} is unblocked`); } catch (e) { NS.toast(e.message, true); }
+          } }, 'Unblock')));
+      }
+    };
+    api('/blocks').then((r) => draw(r.blocked)).catch(() => draw([]));
+    return h('div', {}, h('h3', {}, 'Blocked players'), list);
   }
 
   // About / Privacy / Disclaimer links (separate pages)
@@ -602,7 +647,7 @@
       } catch (ex) { err.textContent = ex.message; }
       go2.disabled = false;
     });
-    app.append(h('div', { class: 'lg lg-solo' }, h('div', { class: 'lg-side lg-center' }, form, legalLinks('lg-legal'))));
+    app.append(h('div', { class: 'lg lg-solo' }, h('div', { class: 'lg-side lg-center' }, form, playBadge(), legalLinks('lg-legal'))));
   }
 
   // Players who joined before the 18+ box must confirm it once (and can add an email so they can recover their account).
@@ -670,6 +715,9 @@
     api('/recovery/questions').then((r) => { for (const x of r.questions) regQ.append(h('option', { value: x.id }, x.text)); }).catch(() => {});
     const recRow = h('details', { class: 'lg-rec hidden' }, h('summary', {}, 'Add a recovery question (optional)'),
       h('p', { class: 'lg-note' }, 'Helps you get back in if you ever lose access to your email. Only you should know the answer.'), regQ, regA);
+    const refIn = h('input', { type: 'text', id: 'rf', maxlength: '20', autocomplete: 'off', autocapitalize: 'none', placeholder: "Your friend's username", value: savedRef() });
+    const refRow = h('details', { class: 'lg-rec hidden' }, h('summary', {}, 'Invited by a friend? (optional)'),
+      h('p', { class: 'lg-note' }, 'Type the username of the friend who invited you. You both get coins when you solve your first level.'), refIn);
     const forgotLink = h('button', { class: 'linkbtn lg-forgot', type: 'button' }, 'Forgot your password?');
     const backLink = h('button', { class: 'linkbtn lg-forgot hidden', type: 'button' }, 'Back to log in');
     const userField = h('div', { class: 'lg-field' }, h('label', { for: 'u', class: 'lg-sr' }, 'Username'),
@@ -717,6 +765,7 @@
       emailField.classList.toggle('hidden', m !== 'register');
       ageRow.classList.toggle('hidden', m !== 'register');
       recRow.classList.toggle('hidden', m !== 'register');
+      refRow.classList.toggle('hidden', m !== 'register');
       cfShow();
       passField.classList.toggle('hidden', m === 'forgot');
       forgotLink.classList.toggle('hidden', m !== 'login');
@@ -732,7 +781,7 @@
     backLink.addEventListener('click', () => setMode('login'));
 
     const form = h('form', { class: 'lg-sheet', novalidate: true },
-      tabs, userField, emailField, passField, recRow, ageRow, cfBox, err, note, submit, forgotLink, backLink);
+      tabs, userField, emailField, passField, recRow, refRow, ageRow, cfBox, err, note, submit, forgotLink, backLink);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       err.textContent = ''; note.textContent = ''; submit.disabled = true;
@@ -742,7 +791,7 @@
           note.textContent = r.message;
         } else {
           const body = { username: user.value, password: pass.value };
-          if (mode === 'register') Object.assign(body, { email: email.value, adult: adult.checked, ref: savedRef(), cfToken, recoveryQ: regQ.value, recoveryA: regA.value });
+          if (mode === 'register') Object.assign(body, { email: email.value, adult: adult.checked, ref: (refIn.value.trim().replace(/^@/, '') || savedRef()), cfToken, recoveryQ: regQ.value, recoveryA: regA.value });
           const r = await api(`/auth/${mode}`, { method: 'POST', body });
           me = r.user;
           const after = sessionStorage.getItem('ns_after');
@@ -763,7 +812,7 @@
           h('div', { class: 'lg-holo-grid' }, h('i', { class: 't1' }), h('i', { class: 't2' }), h('i', { class: 't3' }), h('i', { class: 't4' }), h('b', { class: 'lg-holo-q' }, '?'))),
         h('h1', { class: 'lg-title' }, h('span', {}, 'You think say'), h('b', {}, 'you sabi?')),
         h('p', { class: 'lg-sub' }, 'Play. Learn. Sabi.')),
-      h('div', { class: 'lg-side' }, form, authLive, legalLinks('lg-legal')),
+      h('div', { class: 'lg-side' }, form, authLive, playBadge(), legalLinks('lg-legal')),
       h('div', { class: 'lg-stripe', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'))));
     // blurred sliding pictures behind the login screen (set by the admin; none = plain green design)
     fetch('/api/loginbg').then((r) => r.json()).then((r) => {
@@ -1123,7 +1172,7 @@
               { big: String(x.solvedCount), small: 'levels done' },
             ],
             chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.solvedCount + x.chest.toGo },
-            share: `I just finished ${world} level ${x.solvedCount} on PixSabi! Can you beat me? ${location.origin}`,
+            share: `I just finished ${world} level ${x.solvedCount} on PixSabi! Can you beat me? ${location.origin}${appLine()}`,
             button: 'Next level',
             // every Nth solved level (set on the admin page) a pop-up advert shows before the next puzzle
             onNext: () => NS.afterSolve(x.solvedCount, () => viewPlay()),
@@ -1309,7 +1358,7 @@
             { big: board.fmtTime(secs), small: 'time' },
           ],
           chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.level + x.chest.toGo },
-          share: `I just finished Word Search level ${x.level} on PixSabi in ${board.fmtTime(secs)}! Can you beat me? ${location.origin}`,
+          share: `I just finished Word Search level ${x.level} on PixSabi in ${board.fmtTime(secs)}! Can you beat me? ${location.origin}${appLine()}`,
           button: x.allDone ? 'Back to home' : 'Next word search',
           onNext: () => (x.allDone ? (location.hash = '#/') : NS.afterSolve(x.level, () => viewWordSearch())),
         });
@@ -1498,7 +1547,7 @@
             { big: String(x.moves), small: 'slides' },
           ],
           chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.level + x.chest.toGo },
-          share: `I just solved sliding puzzle level ${x.level} on PixSabi in ${x.moves} slides and ${board.fmtTime(secs)}! Can you beat me? ${location.origin}`,
+          share: `I just solved sliding puzzle level ${x.level} on PixSabi in ${x.moves} slides and ${board.fmtTime(secs)}! Can you beat me? ${location.origin}${appLine()}`,
           button: x.allDone ? 'Back to home' : 'Next puzzle',
           onNext: () => (x.allDone ? (location.hash = '#/') : NS.afterSolve(x.level, () => viewSlide())),
         });
@@ -1745,6 +1794,19 @@
   // ---------- install the game on the phone (a web app: icon on the home screen, opens full screen) ----------
   const isInstalled = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch { return false; } };
   const isApple = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Google Play link (empty until the owner sets PLAY_STORE_URL). Buttons use it on the website for Android and computers; share messages carry it for everybody.
+  const playUrl = () => (!IN_APP && !isApple() && NS.playStore) || '';
+  // The Google Play link with a tag, so Play Console can show how many installs came from player invites.
+  const playShareUrl = (base, username) => /[?&]id=/.test(base) && !/referrer=/.test(base)
+    ? `${base}&referrer=${encodeURIComponent('utm_source=pixsabi&utm_medium=invite&utm_campaign=' + username)}` : base;
+  const appLine = () => (NS.playStore ? ` Android app: ${NS.playStore}` : '');
+  function fillPlayBadge(a) {
+    const u = playUrl();
+    a.hidden = !u;
+    if (u) { a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get the Android app on Google Play'; }
+  }
+  function playBadge() { const a = h('a', { class: 'play-badge', hidden: true }); fillPlayBadge(a); return a; }
+  window.addEventListener('ns-playstore', () => document.querySelectorAll('.play-badge').forEach(fillPlayBadge));
   const installReady = () => !!(NS.install && NS.install.ready());
   const refreshInstallSlots = () => document.querySelectorAll('.install-slot').forEach((el) => fillInstallSlot(el));
   window.addEventListener('ns-install', refreshInstallSlots);
@@ -1752,7 +1814,16 @@
   function fillInstallSlot(slot) {
     const compact = slot.dataset.compact === '1';
     slot.textContent = '';
+    if (IN_APP) { slot.classList.add('hide'); return; }   // already the app: nothing to install
     if (isInstalled()) { if (!compact) slot.append(h('p', { class: 'muted' }, 'PixSabi is installed on this phone. Open it from your home screen.')); slot.classList.toggle('hide', compact); return; }
+    const play = playUrl();
+    if (play) {
+      slot.classList.remove('hide');
+      slot.append(h('div', { class: 'install-row' },
+        h('div', { class: 'grow' }, h('b', {}, 'Get the Android app'), h('div', { class: 'muted' }, 'Free on Google Play. Phone alerts and extra coins from adverts.')),
+        h('a', { class: 'btn primary install-btn', href: play, target: '_blank', rel: 'noopener' }, 'Get it on Google Play')));
+      return;
+    }
     // On Home the bottom install bar already asks; show this card only after that bar was closed.
     if (compact && document.querySelector('.install-bar')) { slot.classList.add('hide'); return; }
     slot.classList.remove('hide');
@@ -1829,6 +1900,25 @@
       helloEl.after(carouselEl);
       let lastEl = carouselEl;
       for (const r of (sponsored.races || [])) { const c = sponsoredCard(r); lastEl.after(c); lastEl = c; }
+      const d5Slot = h('div'); main.append(d5Slot);
+      api('/rival').then((x) => {
+        const r = x.rival;
+        if (!r || !r.show) return;
+        api('/rival/seen', { method: 'POST' }).catch(() => {});
+        const close = showDialog(h('div', { class: 'stack center' },
+          h('h2', {}, `Your daily rival: ${r.name}`),
+          h('p', { class: 'rival-gap' }, `${r.gap} point${r.gap === 1 ? '' : 's'} behind!`),
+          h('p', { class: 'muted' }, `${r.name} has ${r.points} points. Play now to improve your points.`),
+          h('button', { class: 'btn block', type: 'button', onclick: () => { close(); go('/play'); } }, 'Play now'),
+          h('button', { class: 'btn alt block', type: 'button', onclick: () => close() }, 'Later')));
+      }).catch(() => {});
+      api('/daily5').then((d) => {
+        d5Slot.append(h('a', { class: 'card invite-home', href: '#/daily' },
+          h('div', { class: 'grow' }, h('b', {}, 'Daily Five'),
+            h('div', { class: 'muted' }, d.bonusEarned ? 'All done today. Bonus earned!' : [`${d.count} of ${d.total} done. Finish all for a `, coinIcon(13), ` ${d.bonusCoins} coin bonus`])),
+          h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›')));
+      }).catch(() => {});
+      main.append(h('a', { class: 'card invite-home', href: '#/circle' }, h('div', { class: 'grow' }, h('b', {}, 'My Circle'), h('div', { class: 'muted' }, 'Friends who chat and race together')), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '\u203a')));
       main.append(h('a', { class: 'card invite-home', href: '#/invite' }, h('div', { class: 'grow' }, h('b', {}, 'Invite a friend'), h('div', { class: 'muted' }, ['You both get ', coinIcon(13), ' 50 coins when they solve a level'])), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›')));
       main.append(h('a', { class: 'card invite-home', href: '#/treasures' }, h('div', { class: 'grow' }, h('b', {}, 'Treasures'), h('div', { class: 'muted' }, 'Unlock or buy animated collectibles')), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '›')));
       main.append(installSlot(true));
@@ -1990,7 +2080,14 @@
         try { await navigator.clipboard.writeText(link); NS.toast('Link copied'); }
         catch { box.select(); NS.toast('Press and hold the link to copy it'); }
       });
-      const msg = `Come play PixSabi with me! Sign up with my link and we both get ${r.reward} coins when you solve your first level: ${link}`;
+      // With a Google Play link set, the friend is sent to download the app first; they type your name when they sign up.
+      const play = NS.playStore ? playShareUrl(NS.playStore, r.username) : '';
+      const msg = play
+        ? `Download PixSabi free on Google Play and play Naija picture puzzles with me! ${play} When you sign up, type my username (${r.username}) under "Invited by a friend" and we both get ${r.reward} coins when you solve your first level. You can also play on the web: ${link}`
+        : `Come play PixSabi with me! Sign up with my link and we both get ${r.reward} coins when you solve your first level: ${link}`;
+      const copyPlay = play ? h('button', { class: 'btn alt', type: 'button' }, 'Copy Google Play link') : null;
+      if (copyPlay) copyPlay.addEventListener('click', async () => { try { await navigator.clipboard.writeText(play); NS.toast('Google Play link copied'); } catch { NS.toast('Press and hold the message to copy it'); } });
+      const total = Math.max(1, r.max), shown = Math.min(r.joined, total);
       main.append(
         h('h2', {}, 'Invite a friend'),
         h('div', { class: 'card stack' },
@@ -1998,7 +2095,9 @@
           h('div', { class: 'field' }, h('label', { for: 'inv-link' }, 'Your invite link'), box),
           h('div', { class: 'row' }, copy,
             h('a', { class: 'btn wa grow', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(msg) }, 'Share on WhatsApp')),
-          h('p', { class: 'muted' }, `You can earn this for up to ${r.max} friends.`)),
+          copyPlay,
+          h('p', { class: 'muted' }, `You can earn this for up to ${r.max} friends. ${shown} of ${total} invited so far.`),
+          h('progress', { max: String(total), value: String(shown), 'aria-label': `${shown} of ${total} friends invited` })),
         h('div', { class: 'card' },
           h('div', { class: 'stats' },
             h('div', { class: 'stat' }, h('b', {}, String(r.joined)), h('span', {}, 'Joined')),
@@ -2019,6 +2118,52 @@
   }
 
   // ---------- daily ----------
+  // ---------- Daily Five ----------
+  function openGame(tab) { soloCategory = tab; try { localStorage.setItem('ns_world', tab); } catch { /* ignore */ } go('/'); }
+  function dailyFiveCard(d, refresh) {
+    const jump = { naija: () => openGame('Naija'), universal: () => openGame('Universal'), wordsearch: () => openGame(WS_TAB), slide: () => openGame(SL_TAB) };
+    const rows = d.tasks.map((t) => {
+      const state = !t.available ? 'Coming soon' : t.done ? 'Done' : `+${d.coins} coins`;
+      const go1 = () => { if (t.id === 'quiz') { const q = document.getElementById('d5-quiz'); if (q) q.scrollIntoView({ behavior: 'smooth' }); } else if (jump[t.id]) jump[t.id](); };
+      const row = h(t.done || !t.available ? 'div' : 'button', { class: 'd5-row' + (t.done ? ' done' : '') + (!t.available ? ' off' : ''), type: t.done || !t.available ? null : 'button' },
+        h('span', { class: 'd5-tick', 'aria-hidden': 'true' }, t.done ? '✓' : '○'),
+        h('span', { class: 'grow' }, h('b', {}, t.name), h('span', { class: 'muted d5-hint' }, t.hint)),
+        h('span', { class: 'd5-pay' }, state));
+      if (!t.done && t.available) row.addEventListener('click', go1);
+      return row;
+    });
+    const note = d.bonusEarned
+      ? h('p', { class: 'd5-bonus got' }, `Bonus earned! You got ${d.bonusCoins} extra coins today. A new Daily Five starts at midnight, Lagos time.`)
+      : h('p', { class: 'd5-bonus' }, ['Finish all ', String(d.total), ' today and get a ', coinIcon(14), ` ${d.bonusCoins} coin bonus! Each task pays `, coinIcon(14), ` ${d.coins} coins.`]);
+    return h('div', { class: 'card stack d5' },
+      h('div', { class: 'row between' }, h('h2', {}, 'Daily Five'), h('span', { class: 'chip' }, `${d.count} of ${d.total} done`)),
+      h('progress', { max: String(d.total), value: String(d.count), 'aria-label': `${d.count} of ${d.total} tasks done` }),
+      note, h('div', { class: 'stack d5-list' }, rows));
+  }
+  function dailyQuizCard(d) {
+    if (!d.quiz) return null;
+    const qz = d.quiz;
+    const box = h('div', { class: 'card stack', id: 'd5-quiz' }, h('h3', {}, 'Naija vibe quiz'), h('p', {}, qz.q));
+    const note = h('p', { class: 'muted', role: 'status' });
+    const buttons = qz.options.map((o, i) => {
+      const b = h('button', { class: 'btn alt block d5-opt', type: 'button' }, o);
+      if (qz.tried) { b.disabled = true; if (i === qz.answer) b.classList.add('right'); else if (i === qz.choice) b.classList.add('wrong'); }
+      b.addEventListener('click', async () => {
+        buttons.forEach((x) => { x.disabled = true; });
+        try {
+          const r = await api('/daily5/quiz', { method: 'POST', body: { choice: i } });
+          setStats({ coins: r.coinsNow });
+          NS.toast(r.quiz.correct ? 'Correct!' : 'Not this time. Try again tomorrow.', !r.quiz.correct);
+          viewDaily();
+        } catch (e) { NS.toast(e.message, true); buttons.forEach((x) => { x.disabled = false; }); }
+      });
+      return b;
+    });
+    if (qz.tried) note.textContent = (qz.correct ? 'Correct! ' : `The answer was: ${qz.options[qz.answer]}. `) + (qz.explain || '') + ' One try a day. A new question comes at midnight, Lagos time.';
+    else note.textContent = 'One try a day. A right answer pays coins towards your Daily Five.';
+    box.append(...buttons, note);
+    return box;
+  }
   async function viewDaily() {
     const main = shell('daily');
     main.append(spinner());
@@ -2028,6 +2173,8 @@
       const head = h('div', { class: 'row between' },
         h('h2', {}, 'Daily puzzle'),
         h('span', { class: 'chip' }, `🔥 ${r.streak}-day streak`));
+      const d5 = await api('/daily5').catch(() => null);
+      if (d5) { main.append(dailyFiveCard(d5), ...(dailyQuizCard(d5) ? [dailyQuizCard(d5)] : [])); }
       main.append(head);
       if (r.solved) {
         main.append(h('div', { class: 'card center' },
@@ -2051,7 +2198,7 @@
             : {
               label: 'DAILY PUZZLE COMPLETE', answer: x.answer, fact: x.fact, factLocked: x.factLocked,
               rewards: [{ big: '+' + x.earned, small: 'points' }, { big: '+25', small: 'coins', coin: true }, { big: String(x.streak), small: 'day streak' }],
-              share: `I solved today's PixSabi puzzle and I'm on a ${x.streak}-day streak! Can you beat me? ${location.origin}`,
+              share: `I solved today's PixSabi puzzle and I'm on a ${x.streak}-day streak! Can you beat me? ${location.origin}${appLine()}`,
               button: 'Done', onNext: viewDaily,
             });
         },
@@ -2073,12 +2220,12 @@
     const feeText = stake ? ` Entry fee: ${stake} coins. The fastest solver wins the reward.` : '';
     const text = group
       ? `Join my PixSabi group race! Look, think, answer: ${n} levels. First to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}`
-      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}`;
+      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}${appLine()}`;
     return { url, text, wa: `https://wa.me/?text=${encodeURIComponent(text)}` };
   }
   function watchShare(code, rounds, stake) {
     const url = `${location.origin}/#/watch/${code}`;
-    const text = `I am in a live Contest in PixSabi. Come watch the Match and show support. ${url}`;
+    const text = `I am in a live Contest in PixSabi. Come watch the Match and show support. ${url}${appLine()}`;
     return { url, text, wa: `https://wa.me/?text=${encodeURIComponent(text)}` };
   }
   const watchingText = (n) => (n > 0 ? `👀 ${n} watching` : '');
@@ -2214,14 +2361,6 @@
       const timerHint = h('div', { class: 'muted' }, 'The timer starts when you press Start. When it runs out the race ends, and the player who cleared the most levels wins (a tie is settled by points).');
       timer.addEventListener('change', () => { timerHint.hidden = timer.value === '0'; });
       timerHint.hidden = true;
-      const feeOpen = !!(me && me.entryFeeOpen);
-      const fee = h('input', { type: 'number', id: 'fee', inputmode: 'numeric', min: '0', max: '1000', step: '1', placeholder: '0', value: '' });
-      const feeHint = h('div', { class: 'muted' }, 'Leave empty for a free contest. Otherwise every player pays this entry fee (10 to 1000 coins) and the winner receives 70% of the entry fees as a reward.');
-      const feeNote = h('div', { class: 'error', role: 'status' });
-      fee.addEventListener('input', () => {
-        feeNote.textContent = '';
-        if (!feeOpen && Number(fee.value) > 0) { feeNote.textContent = 'This feature is not available currently.'; fee.value = ''; }
-      });
       const err = h('div', { class: 'error', role: 'alert' });
       const create = h('button', { class: 'btn block', type: 'submit' }, 'Create race');
       const form = h('form', { class: 'card', novalidate: true },
@@ -2231,13 +2370,12 @@
         h('div', { class: 'field' }, levelsLabel, levels, levelChips),
         h('div', { class: 'field' }, h('label', { for: 'size' }, 'How many players?'), size, sizeHint),
         h('div', { class: 'field' }, h('label', { for: 'timer' }, 'Race timer (optional)'), timer, timerHint),
-        h('div', { class: 'field' }, h('label', { for: 'fee' }, 'Entry fee in coins (optional)'), fee, feeHint, feeNote),
         oppField,
         err, h('div', { class: 'field' }, create));
       form.addEventListener('submit', async (e) => {
         e.preventDefault(); err.textContent = ''; create.disabled = true;
         try {
-          const r = await api('/challenges', { method: 'POST', body: { opponent: opp.value, category: cat.value, maxPlayers: Number(size.value), levels: Number(levels.value), timeLimit: Number(timer.value), stake: Number(fee.value) || 0 } });
+          const r = await api('/challenges', { method: 'POST', body: { opponent: opp.value, category: cat.value, maxPlayers: Number(size.value), levels: Number(levels.value), timeLimit: Number(timer.value) } });
           setStats({ coins: r.coins });
           go('/c/' + r.id);
         } catch (ex) { err.textContent = ex.message; if (ex.status === 402) buyCoins(); }
@@ -2489,6 +2627,7 @@
           h('p', {}, s.timedOut ? 'Nobody was clearly ahead when the timer ended' + (s.stake ? ', so everyone got their entry fee back.' : '.') : s.stake ? 'Everyone got their entry fee back.' : 'Nobody played.'),
           h('a', { class: 'btn', href: '#/challenges' }, 'Back to challenges')));
       }
+      if (s.circle) main.append(circleFab(s.circle));
       if (s.race && !s.started) return renderLobby(main, s);
       if (s.me.done) return renderChallengeResults(main, s);
 
@@ -2803,6 +2942,11 @@
         try { await api(`/chat/${m.id}/pin`, { method: 'POST', body: { pinned: !m.pinned } }); load(false); } catch (e) { NS.toast(e.message, true); }
       });
       const canPin = isAdminUser && m.admin && !to;
+      const safety = [btn('Report', () => reportDialog(m.username, m.id)),
+        ...(m.admin ? [] : [btn('Block', () => blockPlayer(m.username, () => {
+          if (to) { go('/chat/dm'); return; }
+          for (const [id, el] of [...rows]) { const n = el.querySelector('.chat-name'); if (n && n.textContent === m.username) drop(id); }
+        }))])];
       let tools = null;
       if (m.mine) {
         tools = h('span', { class: 'chat-tools' }, ...(canPin ? [pin()] : []), btn('Edit', () => startEdit(m, rows.get(m.id))), del());
@@ -2810,10 +2954,13 @@
         tools = h('span', { class: 'chat-tools' },
           btn('Reply', () => { input.value = (input.value + (input.value && !input.value.endsWith(' ') ? ' ' : '') + '@' + m.username + ' ').slice(0, 300); input.focus(); }),
           h('a', { class: 'linkbtn', href: '#/chat/dm/' + encodeURIComponent(m.username) }, 'Message'),
+          ...safety,
           ...(isAdminUser ? [...(canPin ? [pin()] : []), del(), btn('Mute 24h', async () => {
             if (!window.confirm(`Mute ${m.username} for 24 hours and delete this message?`)) return;
             try { await api(`/chat/${m.id}/mute`, { method: 'POST' }); drop(m.id); NS.toast(`${m.username} muted for 24 hours`); } catch (e) { NS.toast(e.message, true); }
           })] : []));
+      } else {
+        tools = h('span', { class: 'chat-tools' }, ...safety);
       }
       const tagged = m.mentions && m.mentions.some((n) => n.toLowerCase() === me.username.toLowerCase());
       return h('div', { class: 'chat-msg' + (m.mine ? ' mine' : '') + (m.admin ? ' admin-msg' : '') + (tagged ? ' tagged' : ''), 'data-id': String(m.id) },
@@ -2821,6 +2968,7 @@
         h('div', { class: 'chat-body' },
           h('div', { class: 'chat-head' }, name, m.pinned ? h('span', { class: 'pin-tag' }, 'Pinned') : null, m.premium ? premiumMark() : null, m.admin ? adminTag() : null, m.icon ? h('span', { class: 'title-mini', title: m.title }, m.icon) : null, h('span', { class: 'chat-time' }, timeOf(m.at) + (m.edited ? ' (edited)' : '')), tools),
           h('div', { class: 'chat-text' }, ...chatTextNodes(m.text, m.mentions)),
+          m.circle ? h('a', { class: 'btn small chat-join', href: '#/circle/' + m.circle.code }, `Join circle "${m.circle.name}" (${m.circle.count}/${m.circle.max})`) : null,
           m.challenge ? h('a', { class: 'btn small chat-join', href: '#/join/' + m.challenge.id },
             `Join race ${m.challenge.id}: ${m.challenge.category || 'Mix'}, ${m.challenge.rounds} levels(${m.challenge.players}/${m.challenge.maxPlayers})`) : null));
     }
@@ -2930,7 +3078,9 @@
     main.classList.add('chat-page');
     main.append(h('div', { class: 'dm-head' },
       h('a', { class: 'btn small alt', href: '#/chat/dm' }, '‹ Private'),
-      h('a', { class: 'chat-name dm-with', href: profileLink(name) }, name)));
+      h('a', { class: 'chat-name dm-with', href: profileLink(name) }, name),
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => reportDialog(name) }, 'Report'),
+      h('button', { class: 'linkbtn', type: 'button', onclick: () => blockPlayer(name, () => go('/chat/dm')) }, 'Block')));
     await chatPane(main, name);
   }
 
@@ -3170,6 +3320,9 @@
             catch (e) { NS.toast(e.message, true); }
           } }, `Challenge ${p.username}`),
         p.you ? null : h('a', { class: 'btn alt block', href: '#/chat/dm/' + encodeURIComponent(p.username) }, `Message ${p.username}`),
+        p.you ? null : h('div', { class: 'row' },
+          h('button', { class: 'btn alt small', type: 'button', onclick: () => reportDialog(p.username) }, 'Report'),
+          h('button', { class: 'btn alt small', type: 'button', onclick: () => blockPlayer(p.username, () => go('/chat')) }, 'Block')),
         h('a', { class: 'btn alt block', href: cameFromChat ? '#/chat' : '#/ranks' }, cameFromChat ? 'Back to chat' : 'Back to ranks'));
     } catch (e) { main.textContent = ''; main.append(errorCard(e, () => viewPlayer(name))); }
   }
@@ -3551,6 +3704,203 @@
     return viewQuizRoom(code);
   }
 
+
+  // ---------- My Circle ----------
+  const circleLink = (code) => `${location.origin}/#/circle/${code}`;
+  function circleShare(c) {
+    const msg = `Join my PixSabi circle "${c.name}" and race with us! Tap ${circleLink(c.code)} (or enter code ${c.code} under My Circle).`;
+    return h('div', { class: 'stack' },
+      h('div', { class: 'circle-code' }, h('span', { class: 'muted' }, 'Circle code'), h('b', {}, c.code)),
+      h('div', { class: 'row-btns' },
+        h('a', { class: 'btn small', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'),
+        h('button', { class: 'btn small alt', type: 'button', onclick: () => copyText(circleLink(c.code)) }, 'Copy link'),
+        h('button', { class: 'btn small alt', type: 'button', onclick: async () => {
+          try { await api('/chat', { method: 'POST', body: { text: `Join my circle "${c.name}": ${c.code}` } }); NS.toast('Shared in the chat room.'); }
+          catch (e) { NS.toast(e.message, true); }
+        } }, 'Share in chat room')));
+  }
+
+  // The circle's chat: used on the circle page and in the pop-up opened from a race.
+  function circleChat(code, opts = {}) {
+    const log = h('div', { class: 'chat-log circle-log', role: 'log', 'aria-live': 'polite', 'aria-label': 'Circle chat' });
+    if (opts.short) log.classList.add('short');
+    const input = h('input', { type: 'text', maxlength: '300', autocomplete: 'off', placeholder: 'Message your circle...', 'aria-label': 'Message your circle' });
+    const send = h('button', { class: 'btn', type: 'submit' }, 'Send');
+    const form = h('form', { class: 'chat-form', novalidate: true }, input, send);
+    const box = h('div', { class: 'stack' }, log, form);
+    let last = 0;
+    const timeOf = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const seen = new Set();
+    function add(m) {
+      if (seen.has(m.id)) return; seen.add(m.id);
+      if (m.sys) {
+        log.append(h('div', { class: 'circle-sys' }, m.text, m.contest ? h('a', { class: 'btn small chat-join', href: '#/join/' + m.contest }, 'Join the race') : null));
+      } else {
+        log.append(h('div', { class: 'chat-msg' + (m.mine ? ' mine' : '') },
+          h('div', { class: 'chat-body' }, h('div', { class: 'chat-head' }, h('span', { class: 'chat-name' }, m.username), h('span', { class: 'chat-time' }, timeOf(m.at))), h('div', { class: 'chat-text' }, m.text))));
+      }
+    }
+    async function load(first) {
+      const near = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
+      const r = await api(`/circles/${code}` + (last ? `?after=${last}` : ''));
+      for (const m of r.messages) add(m);
+      last = Math.max(last, r.last);
+      if (first || near) log.scrollTop = log.scrollHeight;
+      if (opts.onData) opts.onData(r);
+      return r;
+    }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim(); if (!text) return;
+      send.disabled = true;
+      try { await api(`/circles/${code}/chat`, { method: 'POST', body: { text } }); input.value = ''; await load(true); }
+      catch (ex) { NS.toast(ex.message, true); }
+      send.disabled = false; input.focus();
+    });
+    return { el: box, load, loadFirst: () => load(true), connected: () => box.isConnected };
+  }
+
+  // The round button on a race page: opens the circle chat without leaving the game.
+  function circleFab(code) {
+    const dot = h('span', { class: 'fab-dot', hidden: true });
+    const btn = h('button', { class: 'circle-fab', type: 'button', 'aria-label': 'Open circle chat' }, 'Circle chat', dot);
+    let open = false, lastSeen = 0, chat = null;
+    const poll = async () => {
+      if (!btn.isConnected) { clearInterval(timer); return; }
+      if (document.hidden || open) return;
+      try {
+        const r = await api(`/circles/${code}` + (lastSeen ? `?after=${lastSeen}` : ''));
+        const fresh = r.messages.filter((m) => !m.sys && !m.mine).length;
+        if (!lastSeen) { lastSeen = r.last; return; }
+        if (fresh) dot.hidden = false;
+        lastSeen = r.last;
+      } catch { /* try again next time */ }
+    };
+    const timer = setInterval(poll, 8000);
+    poll();
+    btn.addEventListener('click', async () => {
+      open = true; dot.hidden = true;
+      chat = circleChat(code, { short: true });
+      const close = showDialog(h('div', { class: 'stack' }, h('h2', {}, 'Circle chat'), chat.el,
+        h('button', { class: 'btn alt block', type: 'button', onclick: () => { open = false; clearInterval(t2); close(); } }, 'Close')));
+      await chat.loadFirst().catch((e) => NS.toast(e.message, true));
+      const t2 = setInterval(() => { if (!chat.connected()) { clearInterval(t2); open = false; return; } if (!document.hidden) chat.load(false).catch(() => {}); }, 3000);
+      chat.el.querySelector('input').focus();
+    });
+    return btn;
+  }
+
+  async function viewCircles() {
+    const main = shell('home');
+    main.classList.add('stack');
+    main.append(spinner());
+    try {
+      const r = await api('/circles');
+      main.textContent = '';
+      const err = h('div', { class: 'error', role: 'alert' });
+      const nameIn = h('input', { type: 'text', maxlength: '24', placeholder: 'Circle name, e.g. Lagos Gang', 'aria-label': 'Circle name' });
+      const codeIn = h('input', { type: 'text', maxlength: '6', placeholder: 'Circle code', 'aria-label': 'Circle code', autocapitalize: 'characters' });
+      main.append(
+        h('div', { class: 'card stack' }, h('h2', {}, 'My Circle'),
+          h('p', { class: 'muted' }, 'A circle is your group of friends. Chat together, and start a free contest that alerts everybody in the circle. Anyone with your circle link can join, and you can remove anybody at any time.')),
+        r.circles.length ? h('div', { class: 'stack' }, ...r.circles.map((c) => h('a', { class: 'card invite-home', href: '#/circle/' + c.code },
+          h('div', { class: 'grow' }, h('b', {}, c.name), h('div', { class: 'muted' }, `${c.count} member${c.count === 1 ? '' : 's'}${c.owner ? ' · you own it' : ''}${c.contests ? ` · ${c.contests} contest${c.contests === 1 ? '' : 's'} open` : ''}`)),
+          h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '\u203a')))) : h('p', { class: 'muted center' }, 'You are not in a circle yet.'),
+        h('form', { class: 'card stack', novalidate: true, onsubmit: async (e) => {
+          e.preventDefault(); err.textContent = '';
+          try { const x = await api('/circles', { method: 'POST', body: { name: nameIn.value } }); go('/circle/' + x.code); } catch (ex) { err.textContent = ex.message; }
+        } }, h('h3', {}, 'Make a circle'), nameIn, h('button', { class: 'btn block', type: 'submit' }, 'Create circle')),
+        h('form', { class: 'card stack', novalidate: true, onsubmit: (e) => {
+          e.preventDefault(); const c = codeIn.value.trim().toUpperCase();
+          if (c) go('/circle/' + c);
+        } }, h('h3', {}, 'Join with a code'), codeIn, h('button', { class: 'btn alt block', type: 'submit' }, 'Find circle')),
+        err);
+    } catch (e) { main.textContent = ''; main.append(h('div', { class: 'card center' }, e.message)); }
+  }
+
+  async function viewCircle(code) {
+    const main = shell('home');
+    main.classList.add('stack');
+    main.append(spinner());
+    let r;
+    try { r = await api('/circles/' + code); }
+    catch (e) {
+      // not a member yet: show who is asking, and offer to join
+      main.textContent = '';
+      try {
+        const pv = await api(`/circles/${code}/preview`);
+        const err = h('div', { class: 'error', role: 'alert' });
+        return main.append(h('div', { class: 'card center stack' }, h('h2', {}, `${pv.owner} invited you`),
+          h('p', {}, `Join the circle "${pv.name}" (${pv.count} of ${pv.max} members). Chat together and race in free contests.`), err,
+          h('button', { class: 'btn block', type: 'button', onclick: async (ev) => {
+            ev.target.disabled = true;
+            try { await api(`/circles/${code}/join`, { method: 'POST' }); viewCircle(code); } catch (ex) { err.textContent = ex.message; ev.target.disabled = false; }
+          } }, 'Join circle'), h('a', { class: 'btn alt block', href: '#/circle' }, 'No thanks')));
+      } catch (e2) {
+        return main.append(h('div', { class: 'card center stack' }, h('h2', {}, 'Circle not found'), h('p', {}, e2.message), h('a', { class: 'btn', href: '#/circle' }, 'My Circle')));
+      }
+    }
+    main.textContent = '';
+    const memberBox = h('div', { class: 'stack' });
+    const contestBox = h('div', { class: 'stack' });
+    const title = h('h2', {}, r.name);
+    const sub = h('p', { class: 'muted' });
+    const chat = circleChat(code, { onData: (d) => { paint(d); } });
+    function paint(d) {
+      title.textContent = d.name;
+      sub.textContent = `${d.members.length} of ${d.max} members · owner ${d.owner}`;
+      memberBox.textContent = '';
+      for (const m of d.members) {
+        memberBox.append(h('div', { class: 'circle-member' },
+          h('a', { class: 'grow', href: profileLink(m.username) }, m.username + (m.you ? ' (you)' : '') + (m.owner ? ' · owner' : '')),
+          d.isOwner && !m.you ? h('button', { class: 'linkbtn', type: 'button', onclick: async () => {
+            if (!window.confirm(`Remove ${m.username} from the circle? They will not be able to join again.`)) return;
+            try { await api(`/circles/${code}/members/${encodeURIComponent(m.username)}`, { method: 'DELETE' }); NS.toast(`${m.username} removed.`); chat.load(false); } catch (ex) { NS.toast(ex.message, true); }
+          } }, 'Remove') : null));
+      }
+      contestBox.textContent = '';
+      for (const c of d.contests) contestBox.append(h('a', { class: 'card invite-home', href: '#/join/' + c.id },
+        h('div', { class: 'grow' }, h('b', {}, `${c.host}'s ${c.category} race`), h('div', { class: 'muted' }, `${c.rounds} levels · ${c.players} joined · free`)), h('span', { class: 'invite-go', 'aria-hidden': 'true' }, '\u203a')));
+    }
+    paint(r);
+    const err = h('div', { class: 'error', role: 'alert' });
+    const catSel = h('select', { 'aria-label': 'Game' }, ...['Naija', 'Universal', 'Word Search', 'Slide Puzzle'].map((c) => h('option', { value: c }, c)));
+    const friend = h('input', { type: 'text', maxlength: '20', placeholder: 'Friend username', 'aria-label': 'Friend username' });
+    main.append(
+      h('div', { class: 'card stack' }, title, sub, circleShare(r)),
+      h('div', { class: 'card stack' }, h('h3', {}, 'Start a contest'),
+        h('p', { class: 'muted' }, 'Free for everybody. Everyone in the circle gets an alert and can join, then you start the race together.'),
+        catSel, h('button', { class: 'btn block', type: 'button', onclick: async (ev) => {
+          ev.target.disabled = true; err.textContent = '';
+          try {
+            const res = await api(`/circles/${code}/contest`, { method: 'POST', body: { category: catSel.value } });
+            NS.toast(`Contest started. ${res.alerted} friend${res.alerted === 1 ? '' : 's'} alerted.`); go('/c/' + res.id);
+          } catch (ex) { err.textContent = ex.message; ev.target.disabled = false; }
+        } }, 'Start contest'), err),
+      contestBox,
+      h('div', { class: 'card stack' }, h('h3', {}, 'Circle chat'), chat.el),
+      h('div', { class: 'card stack' }, h('h3', {}, 'Members'), memberBox,
+        h('form', { class: 'chat-form', novalidate: true, onsubmit: async (e) => {
+          e.preventDefault(); const name = friend.value.trim(); if (!name) return;
+          try { await api(`/circles/${code}/invite`, { method: 'POST', body: { name } }); NS.toast(`Invite sent to ${name}.`); friend.value = ''; } catch (ex) { NS.toast(ex.message, true); }
+        } }, friend, h('button', { class: 'btn alt', type: 'submit' }, 'Invite'))),
+      h('div', { class: 'card stack' },
+        r.isOwner ? h('button', { class: 'btn alt block', type: 'button', onclick: async () => {
+          const n = window.prompt('New circle name', r.name); if (!n) return;
+          try { await api(`/circles/${code}`, { method: 'PUT', body: { name: n } }); chat.load(false); } catch (ex) { NS.toast(ex.message, true); }
+        } }, 'Rename circle') : null,
+        r.isOwner ? h('button', { class: 'btn alt block', type: 'button', onclick: async () => {
+          if (!window.confirm('Delete this circle for everybody?')) return;
+          try { await api(`/circles/${code}`, { method: 'DELETE' }); go('/circle'); } catch (ex) { NS.toast(ex.message, true); }
+        } }, 'Delete circle') : null,
+        h('button', { class: 'linkbtn', type: 'button', onclick: async () => {
+          if (!window.confirm('Leave this circle?')) return;
+          try { await api(`/circles/${code}/leave`, { method: 'POST' }); go('/circle'); } catch (ex) { NS.toast(ex.message, true); }
+        } }, 'Leave circle')));
+    await chat.loadFirst().catch(() => {});
+    const timer = setInterval(() => { if (!main.isConnected) { clearInterval(timer); return; } if (!document.hidden) chat.load(false).catch(() => {}); }, 3000);
+  }
+
   // ---------- router ----------
   async function route() {
     NS.cleanup();
@@ -3561,7 +3911,7 @@
     if (parts[0] === 'delete' && parts[1]) return renderDeleteConfirm(decodeURIComponent(parts[1]));
     if (!me) { try { me = (await api('/me')).user; } catch { me = null; } }
     if (!me) {
-      if (parts[0] === 'join' || parts[0] === 'c' || parts[0] === 'watch' || parts[0] === 'quiz') sessionStorage.setItem('ns_after', location.hash.slice(1));
+      if (parts[0] === 'join' || parts[0] === 'circle' || parts[0] === 'c' || parts[0] === 'watch' || parts[0] === 'quiz') sessionStorage.setItem('ns_after', location.hash.slice(1));
       return renderAuth();
     }
     payNote();
@@ -3586,6 +3936,7 @@
       case 'play': return viewPlay();
       case 'news': return viewNews();
       case 'invite': return viewInvite();
+      case 'circle': return parts[1] ? viewCircle(parts[1].toUpperCase()) : viewCircles();
       case 'treasures': return viewTreasures();
       default: return viewHome();
     }

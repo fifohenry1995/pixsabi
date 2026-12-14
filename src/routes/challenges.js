@@ -104,6 +104,23 @@ function cancelRace(ch) {
   ch.closed = true;
   ch.endedAt = Date.now();
 }
+// Races are free now. A race that was still waiting with an entry fee when this change arrived gets every fee back and becomes a free race.
+// (A race that has already started keeps its old rules until it ends.)
+function freeLegacyRaces() {
+  let n = 0;
+  for (const ch of Object.values(db.challenges)) {
+    if (!isRace(ch) || ch.status !== 'waiting' || !(ch.stake > 0)) continue;
+    const fee = ch.stake;
+    for (const id of Object.keys(ch.players)) {
+      const paid = ch.players[id].staked || 0;
+      refundPlayer(ch, id);
+      if (paid) notify(id, { kind: 'finish', title: 'Races are free now', body: `Your ${paid}-coin entry fee was given back. Races are free to join.`, url: `#/c/${ch.id}` });
+    }
+    ch.stake = 0; ch.pot = 0; n++;
+  }
+  if (n) { save(); console.log(`[races] ${n} waiting race(s) with an entry fee were made free and refunded`); }
+  return n;
+}
 // Housekeeping, run hourly: nobody's coins stay stuck and forgotten lobbies stop counting as "open".
 //  - staked race nobody started for 24 hours: everyone refunded
 //  - free race nobody started for 48 hours: closed
@@ -419,6 +436,7 @@ function stateView(ch, u) {
     id: ch.id,
     status: ch.status,
     race,
+    circle: ch.circle && require('../circles').isMember(ch.circle, u.id) ? ch.circle : null,
     rounds: roundsOf(ch),
     started: isStarted(ch),
     category: ch.category,
@@ -509,6 +527,7 @@ function summary(ch, u) {
     playerCount: countOf(ch),
     maxPlayers: maxOf(ch),
     closed: isClosed(ch),
+    circle: ch.circle && require('../circles').isMember(ch.circle, u.id) ? ch.circle : null,
     opponent: opp ? opp.username : null,
     invited: ch.invited ? db.users[ch.invited]?.username || ch.invited : null,
     myDone: me ? doneFor(ch, me) : false,
@@ -662,7 +681,7 @@ function winnerSignals(ch, id) {
 
 
 module.exports = ({ route }) => {
-  route('POST', '/api/challenges', (ctx) => {
+  const createRace = (ctx) => {
     const u = ctx.user;
     let sponsor = null;
     if (ctx.body.sponsor) {
@@ -698,14 +717,8 @@ module.exports = ({ route }) => {
       if (most < MIN_LEVELS) throw new HttpError(400, `${category} does not have enough puzzles for a race yet (${most} of ${MIN_LEVELS}). Try the other category.`);
       if (levels > most) throw new HttpError(400, `${category} only has ${most} puzzles for now, so ${most} is the most you can race.`);
     }
-    // Entry fee (optional). The owner can pause it on the Admin page.
-    const rawFee = ctx.body.stake != null ? ctx.body.stake : ctx.body.entryFee;
-    const stake = sponsor || rawFee == null || rawFee === '' ? 0 : Number(rawFee);   // a sponsored race is always free to join
-    if (!Number.isInteger(stake) || stake < 0) throw new HttpError(400, 'The entry fee must be a whole number of coins, or 0 for a free race.');
-    if (stake > 0) {
-      if (!EntryFee.isOpen()) throw new HttpError(403, EntryFee.NOT_AVAILABLE);
-      if (stake < EntryFee.MIN_FEE || stake > EntryFee.MAX_FEE) throw new HttpError(400, `The entry fee must be between ${EntryFee.MIN_FEE} and ${EntryFee.MAX_FEE} coins.`);
-    }
+    // Races are free for everybody: an entry fee in the request is ignored.
+    const stake = 0;
     const rawSplit = 'winner';
     const rawTime = ctx.body.timeLimit == null || ctx.body.timeLimit === '' ? 0 : Number(ctx.body.timeLimit);
     if (rawTime !== 0 && !TIME_CHOICES.includes(rawTime)) throw new HttpError(400, 'Choose a race timer from the list, or no timer.');
@@ -740,7 +753,9 @@ module.exports = ({ route }) => {
         body: `${levels}-level race` + (category ? ` · ${category}` : '') + (stake ? ` · ${stake} coin entry fee` : ''), url: `#/join/${ch.id}` });
     }
     return { id: ch.id, coins: u.coins };
-  }, { auth: true });
+  };
+  module.exports.createRace = createRace;
+  route('POST', '/api/challenges', createRace, { auth: true });
 
   route('POST', '/api/challenges/join', (ctx) => {
     const u = ctx.user;
@@ -751,6 +766,7 @@ module.exports = ({ route }) => {
     if (isClosed(ch)) {
       throw new HttpError(409, isGroup(ch) ? 'This challenge is full or has been locked.' : 'Someone already joined this challenge.');
     }
+    if (ch.circle && !require('../circles').isMember(ch.circle, u.id)) throw new HttpError(403, 'This contest is only for members of a circle. Ask the owner for the circle link.');
     if (ch.invited && ch.invited !== u.id) {
       throw new HttpError(403, `This challenge is only for ${db.users[ch.invited]?.username || 'another player'}.`);
     }
@@ -897,6 +913,7 @@ module.exports = ({ route }) => {
       host: db.users[ch.createdBy]?.username || ch.createdBy, playerCount: ch.sponsor ? Math.max(0, countOf(ch) - 1) : countOf(ch), maxPlayers: ch.sponsor ? Math.max(2, maxOf(ch) - 1) : maxOf(ch), split: null, winnerPercent: EntryFee.WINNER_PERCENT, timeLimitMin: ch.timeLimitMin || 0,
       alreadyIn: !!ch.players[ctx.user.id], status: ch.status, started: isStarted(ch),
       coins: ctx.user.coins, sponsor: sponsorView(ch, ctx.user),
+      circle: ch.circle ? (require('../circles').get(ch.circle) || {}).name || null : null,
     };
   }, { auth: true });
 
@@ -1066,9 +1083,11 @@ module.exports = ({ route }) => {
 
   setInterval(() => { try { endTimedRaces(); } catch (e) { console.error('[races] timer check failed:', e.message); } }, 10 * 1000).unref();
   setInterval(() => { try { startDueSponsored(); } catch (e) { console.error('[races] sponsored start failed:', e.message); } }, 20 * 1000).unref();
+  try { freeLegacyRaces(); } catch (e) { console.error('[races] free-up failed:', e.message); }
   setInterval(() => { try { sweepStale(); } catch (e) { console.error('[races] sweep failed:', e.message); } }, 3600 * 1000).unref();
 };
 module.exports.sweepStale = sweepStale;
+module.exports.freeLegacyRaces = freeLegacyRaces;
 module.exports.endTimedRaces = endTimedRaces;
 module.exports.sweepStale = sweepStale;
 module.exports.startDueSponsored = startDueSponsored;

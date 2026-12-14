@@ -1,0 +1,10 @@
+UPDATE 145 - v2.81.0 - Daily rival: morning phone alert and pop-up that can return
+
+WHAT IS NEW
+1. Wording: "Your daily rival: Bola" / "40 points behind!" / "Bola has 860 points. Play now to improve your points."
+2. Morning alert: from 8am Lagos time, once a day, every player who has the phone app or browser alerts switched on gets "40 points behind!" with "Bola is your rival today. Play now to improve your points." Tapping it opens Play. Players with alerts switched off, or no device, get nothing. Also lands in the bell inbox.
+3. The pop-up can come back: when the player opens Home it shows again 4 hours after the last time, up to 3 times a day (it stops once they pass the rival).
+
+NO NEW SETTINGS.
+
+FILES: src/rival.js, src/routes/rival.js, public/js/app.js, scripts/rival-test.js, package.json, public/sw.js (cache v121).

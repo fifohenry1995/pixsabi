@@ -186,6 +186,24 @@
       h('p', { class: 'adm-hint' }, h('strong', {}, chatLock.locked ? 'The chat is PAUSED' + (chatLock.until ? ' until ' + new Date(chatLock.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ' until you open it') + '.' : 'The chat is open.')),
       h('div', { class: 'card stack' }, h('div', { class: 'field' }, h('label', { for: 'cl-note' }, 'Message'), note), h('div', { class: 'field' }, h('label', { for: 'cl-min' }, 'Pause for'), mins), h('div', { class: 'adm-actions' }, lock, chatLock.locked ? open : null)));
   }
+  // Reports from players about messages or other players.
+  let reports = [];
+  function reportsSection() {
+    const open = reports.filter((r) => !r.done);
+    const box = h('div', { class: 'card stack' });
+    if (!reports.length) box.append(h('p', { class: 'adm-hint' }, 'No reports yet.'));
+    for (const r of reports.slice(0, 60)) {
+      box.append(h('div', { class: 'adm-report' },
+        h('div', {}, h('strong', {}, r.about), ' reported by ' + r.by + ' (' + r.reason + ', ' + r.kind + ') ' + new Date(r.at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })),
+        r.text ? h('div', { class: 'adm-hint' }, '"' + r.text + '"') : null,
+        h('button', { class: 'btn small' + (r.done ? ' alt' : ''), type: 'button', onclick: async () => {
+          try { await api('/admin/reports/' + r.id + '/done', { method: 'POST', body: { done: !r.done } }); r.done = !r.done; draw(); } catch (e) { toast(e.message, true); }
+        } }, r.done ? 'Reopen' : 'Mark handled')));
+    }
+    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Player reports' + (open.length ? ' (' + open.length + ' new)' : '')),
+      h('p', { class: 'adm-hint' }, 'Players can report a message or a player from the chat and profile pages. To act on a room message, use Delete or Mute 24h next to it in the chat. Reports come from the game and the Android app.'),
+      box);
+  }
   function socialSection() {
     const F = [
       ['contact', 'WhatsApp number for contact (adverts and problems)', 'e.g. 2348012345678'],
@@ -443,27 +461,6 @@
       h('div', { class: 'adm-tools' }, who, days, go), out);
   }
   // ---------- entry fee for races ----------
-  function entryFeeSection() {
-    const sw = h('input', { type: 'checkbox', id: 'fee-open' });
-    const note = h('p', { class: 'adm-hint' }, 'Loading...');
-    const stats = h('div', { class: 'adm-hint' });
-    const paint = (r) => {
-      sw.checked = r.open;
-      note.textContent = r.open
-        ? `Entry fees are OPEN. Hosts can set an entry fee (${r.min} to ${r.max} coins) when they create a race, and the winner receives ${r.percent}% of the entry fees. The game keeps the other ${100 - r.percent}%.`
-        : `Entry fees are PAUSED. Nobody can create or join a race with an entry fee, and players who try see: "${r.message}" Races already running carry on and pay out as normal.`;
-      const t = r.totals;
-      stats.textContent = `Finished races with an entry fee: ${t.races}. Entry fees taken in: ${t.fees} coins. Paid to winners: ${t.paid} coins. Kept by the game: ${t.kept} coins. Waiting lobbies with a fee right now: ${r.waiting}.`;
-    };
-    const load = () => api('/admin/entryfee').then(paint).catch(() => {});
-    load();
-    sw.addEventListener('change', async () => {
-      try { const r = await api('/admin/entryfee/settings', { method: 'PUT', body: { open: sw.checked } }); await load(); toast(r.open ? 'Entry fees are open' : 'Entry fees are paused'); }
-      catch (e) { toast(e.message, true); sw.checked = !sw.checked; }
-    });
-    return h('section', { class: 'adm-ads' }, h('h2', {}, 'Entry fee for races'),
-      h('label', { class: 'adm-check', for: 'fee-open' }, sw, ' Entry fees are open to players'), note, stats);
-  }
   // ---------- devices and installs ----------
   function devicesSection() {
     const box = h('div', { class: 'adm-hint' }, 'Loading...');
@@ -1581,7 +1578,6 @@
       fold('announce', announceSection()),
       fold('sponsor', sponsorSection()),
       fold('premium', premiumSection()),
-      fold('entryfee', entryFeeSection()),
       fold('devices', devicesSection()),
       fold('trivia', triviaSection()),
       fold('quiz', quizSection()),
@@ -1590,6 +1586,7 @@
       fold('slide', slideSection()),
       fold('help', helpSection()),
       fold('chatlock', chatLockSection()),
+      fold('reports', reportsSection()),
       fold('social', socialSection()),
       fold('gads', adsenseSection()),
       fold('ads', adsSection()),
@@ -1622,6 +1619,7 @@
     social = await api('/admin/social');
     try { wm = await api('/admin/watermark'); } catch { /* keep default */ }
     chatLock = await api('/admin/chat-lock');
+    try { reports = (await api('/admin/reports')).reports; } catch { /* keep default */ }
     try { backupInfo = await api('/admin/backup'); } catch { /* keep default */ }
     draw();
   }

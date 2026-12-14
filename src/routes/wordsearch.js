@@ -63,9 +63,10 @@ function complete(u, entry) {
   const done = doneCount(u);
   const chest = done % CHEST_EVERY === 0 ? CHEST_COINS : 0;
   u.coins += chest;
+  const dailyFive = require('../dailyfive').complete(u, 'wordsearch');
   const inviteBonus = require('./invites').firstSolve(u);
   return require('../premium').gate(u, {
-    complete: true, earned, coins_earned: SOLVE_COINS + chest, level: done, theme: entry.theme || '', fact: entry.fact || '',
+    dailyFive, complete: true, earned, coins_earned: SOLVE_COINS + chest, level: done, theme: entry.theme || '', fact: entry.fact || '',
     words: entry.words.slice(), inviteBonus,
     chest: { opened: chest, every: CHEST_EVERY, bonus: CHEST_COINS, toGo: CHEST_EVERY - (done % CHEST_EVERY || CHEST_EVERY) || CHEST_EVERY },
     allDone: !nextEntry(u),

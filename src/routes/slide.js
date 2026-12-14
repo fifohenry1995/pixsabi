@@ -49,9 +49,10 @@ function complete(u, entry) {
   const done = doneCount(u);
   const chest = done % CHEST_EVERY === 0 ? CHEST_COINS : 0;
   u.coins += chest;
+  const dailyFive = require('../dailyfive').complete(u, 'slide');
   const inviteBonus = require('./invites').firstSolve(u);
   return Premium.gate(u, {
-    complete: true, earned, moves, coins_earned: SOLVE_COINS + chest, level: done, title: entry.title || '', fact: entry.fact || '', inviteBonus,
+    dailyFive, complete: true, earned, moves, coins_earned: SOLVE_COINS + chest, level: done, title: entry.title || '', fact: entry.fact || '', inviteBonus,
     chest: { opened: chest, every: CHEST_EVERY, bonus: CHEST_COINS, toGo: CHEST_EVERY - (done % CHEST_EVERY || CHEST_EVERY) || CHEST_EVERY },
     allDone: !nextEntry(u),
   });

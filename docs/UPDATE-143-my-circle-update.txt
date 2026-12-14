@@ -1,0 +1,15 @@
+UPDATE 143 - v2.80.0 - My Circle
+
+WHAT IS NEW
+- My Circle: a group of friends. Make a circle (Home > My Circle), share the link or the 6-letter code on WhatsApp, in the public chat room, or by copying it. Anyone with it can join.
+- Add friends: share the link, or type a friend's username (Invite) and they get an alert with the join link.
+- The owner can remove any member at any time (removed players cannot rejoin), rename or delete the circle. If the owner leaves, the next member becomes owner.
+- Circle chat: members chat on the circle page, and also during a race: a "Circle chat" button floats on the race page (lobby, playing, results) with a red dot for new messages. Links are not allowed; blocked players are hidden.
+- Circle contests: any member can start a free race (Naija, Universal, Word Search or Slide Puzzle). Everybody in the circle gets an alert (in the app and on phones) and a line with a Join button appears in the circle chat. Only circle members can join that race.
+- A circle code posted in the public chat room shows a "Join circle" button.
+- Limits: 30 members per circle, 5 circles per player, 3 circles owned per player.
+- Quiz contests are not in circles yet (races only).
+
+NO NEW SETTINGS. Nothing to change on Railway or in Sketchware.
+
+FILES: src/circles.js, src/routes/circles.js (new); src/routes/challenges.js, src/routes/chat.js, src/app.js, public/js/app.js, public/css/style.css, pages/privacy.html, scripts/circle-test.js (new), package.json, public/sw.js (cache v119).

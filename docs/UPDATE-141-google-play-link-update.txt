@@ -1,0 +1,25 @@
+UPDATE 141 - v2.78.0 - Send people to Google Play (more downloads)
+
+WHAT IT DOES (only after you set the Railway variable PLAY_STORE_URL)
+- Website, Android phone or computer: the "Get the app" card on Home and in Settings, and the bottom bar, say "Get it on Google Play" and open your
+  Play page (instead of the web "Install PixSabi" button). The login screen gets a "Get the Android app on Google Play" link.
+- iPhone and iPad: unchanged (they keep the Add to Home Screen hint), because Google Play does not work there.
+- Inside the Android app: no install card or bar at all (it is already the app).
+- Every share message now ends with "Android app: <your Play link>": invite a friend, challenge / group race invites, watch links, and the
+  "I just finished level N ... Can you beat me?" messages. The invite link itself stays your website address, so the 50-coin invite bonus still works.
+- The About, Privacy and Disclaimer pages get a "Get the Android app" link in their footer.
+
+HOW
+1. Wait until the app is LIVE on Google Play (the link shows "not found" before that).
+2. Railway > Variables > New Variable:  PLAY_STORE_URL = https://play.google.com/store/apps/details?id=com.pixsabi.apk   (or just  com.pixsabi.apk )
+3. Railway redeploys; the buttons appear on the next page load.
+Leave the variable empty until launch: nothing changes. Only a real play.google.com/store/apps/details?id=... link or a package name is accepted.
+
+NOTES
+- Google asks you to use its official "Get it on Google Play" badge picture if you show the badge. These buttons are plain text buttons, so no logo is used.
+  If you want the picture later, download it from Google's badge page and tell me where it goes.
+- The invite bonus cannot be tied to the Play link (the Play page cannot carry the invite code without extra app code), which is why the website
+  link stays in the share message too.
+
+TECHNICAL: new src/playstore.js; src/routes/chat.js (/api/stats playStore); src/pages.js (footer); public/js/pwa.js; public/js/app.js; public/css/style.css;
+scripts/playstore-test.js (4 checks, in npm test); sw.js cache v117; package.json 2.78.0.

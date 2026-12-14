@@ -104,7 +104,8 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   const right = await ada.call('POST', '/api/solo/guess', { id: p.id, guess: answer.toLowerCase() });
   assert.strictEqual(right.correct, true);
   assert.strictEqual(right.earned, 70); // 100 - 20 (letter) - 10 (clue)
-  assert.strictEqual(right.coins, 90);
+  assert.strictEqual(right.dailyFive.coins, 10, 'the first solve of the day pays a Daily Five task');
+  assert.strictEqual(right.coins, 100);   // 90 plus 10 coins for the Daily Five task
   await ada.call('POST', '/api/solo/guess', { id: p.id, guess: answer }, 409);
   ok('solo: hidden answers, wrong/right guesses, paid hints, scoring');
 

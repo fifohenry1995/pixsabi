@@ -243,11 +243,11 @@ const ok = (name) => { passed++; console.log('  ok  ' + name); };
   assert.strictEqual(g.points, pg, 'a negative score never lowers overall points');
   ok('points are added at the end of a race and never go down');
 
-  // ---- entry fee is paused by default: a fee is refused with a clear message and nothing is taken ----
+  // ---- races are free: an entry fee in the request is ignored and nothing is taken ----
   { const x = user('Nofee'); const before = x.coins;
-    try { await call('POST /api/challenges', x, { body: { levels: 20, stake: 50, maxPlayers: 12 } }); assert.fail('should be refused'); } catch (e) { assert.strictEqual(e.status, 403); assert.ok(e.message.includes('not available currently')); }
-    assert.strictEqual(x.coins, before, 'no coins are taken');
-    ok('an entry fee is refused while the feature is paused: no coins are taken'); }
+    const id = (await call('POST /api/challenges', x, { body: { levels: 20, stake: 50, maxPlayers: 12 } })).id;
+    assert.strictEqual(db.challenges[id].stake, 0); assert.strictEqual(x.coins, before, 'no coins are taken');
+    ok('an entry fee in the request is ignored: the race is free and no coins are taken'); }
   require('../src/entryfee').setOpen(true);   // from here on the owner has opened the entry fee
   // ---- coin stakes (races that were created before staking was removed) ----
   const rich = user('Rich'), mid = user('Mid'), poor = user('Poor'), late = user('Late');

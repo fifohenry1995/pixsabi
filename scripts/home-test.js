@@ -58,7 +58,7 @@ const ok = (n) => { passed++; console.log('  ok  ' + n); };
   assert.strictEqual(last.chest.opened, 25);
   assert.strictEqual(last.chest.toGo, 10);
   assert.strictEqual(last.coins_earned, 35);
-  assert.strictEqual(u.coins, coins0 + 10 * 10 + 25);
+  assert.strictEqual(u.coins, coins0 + 10 * 10 + 25 + 10);   // plus 10 coins: the first Naija solve of the day is a Daily Five task
   assert.strictEqual(call('GET /api/solo/map', u, {}, { category: 'Naija' }).solved, 10);
   const nxt = call('POST /api/solo/guess', u, { id: P.publicId(naija[10]), guess: naija[10].answer });
   assert.strictEqual(nxt.chest.opened, 0); assert.strictEqual(nxt.chest.toGo, 9);

@@ -25,6 +25,7 @@ const Presence = require('../presence');
 const P = require('../puzzles');
 const { tagOf } = require('../titles');
 const ChatLock = require('../chatlock');
+const Safety = require('../safety');
 
 const MAX_LEN = 300;
 const KEEP = 200;
@@ -79,6 +80,16 @@ function challengeIn(text) {
   return null;
 }
 
+// A circle code in a message becomes a "Join circle" button.
+function circleIn(text) {
+  const Circles = require('../circles');
+  for (const token of (text.match(CODE_RE) || []).slice(0, 3)) {
+    const c = Circles.get(token);
+    if (c) return { code: c.code, name: c.name, count: c.members.length, max: Circles.MAX_MEMBERS };
+  }
+  return null;
+}
+
 // Plain, single-spaced text: no control characters, no invisible direction tricks.
 function clean(raw) {
   return String(raw == null ? '' : raw)
@@ -115,6 +126,7 @@ function view(row, me) {
     premium: !!u && Premium.isPremium(u),
     text: row.text, at: row.created_at, mine: row.user_id === me.id, pinned: !!row.pinned,
     challenge: challengeIn(row.text),
+    circle: circleIn(row.text),
   };
 }
 
@@ -134,13 +146,13 @@ function forget(id) {
 
 module.exports = ({ route }) => {
   module.exports.hasLink = hasLink;
-  route('GET', '/api/stats', (ctx) => ({ ...totals(ctx.user), categories: P.categories().map((c) => c.name), turnstile: require('../turnstile').siteKey() }));
+  route('GET', '/api/stats', (ctx) => ({ ...totals(ctx.user), categories: P.categories().map((c) => c.name), turnstile: require('../turnstile').siteKey(), playStore: require('../playstore').url() }));
   route('GET', '/api/presence', (ctx) => totals(ctx.user), { auth: true }); // being authenticated already marked the player online
 
   route('GET', '/api/chat', (ctx) => {
     const me = ctx.user;
     const after = Number.parseInt(ctx.query.after, 10);
-    const rows = Number.isInteger(after) && after > 0 ? chat.since(after, 100) : chat.recent(FIRST_LOAD);
+    const rows = (Number.isInteger(after) && after > 0 ? chat.since(after, 100) : chat.recent(FIRST_LOAD)).filter((r) => !Safety.hasBlocked(me, r.user_id));
     const cutoff = Date.now() - REMOVED_MEMORY_MS;
     return {
       messages: rows.map((r) => view(r, me)),
@@ -193,6 +205,8 @@ module.exports = ({ route }) => {
       to = db.users[String(ctx.body.to).toLowerCase()];
       if (!to) throw new HttpError(404, 'No player has that username.');
       if (to.id === u.id) throw new HttpError(400, 'You cannot message yourself.');
+      if (Safety.hasBlocked(u, to.id)) throw new HttpError(403, 'You blocked this player. Unblock them to send a message.');
+      if (Safety.hasBlocked(to, u.id)) throw new HttpError(403, 'This player is not taking messages from you.');
     }
     if (!to) roomOpen(u);
     const text = checkText(u, ctx.body.text);
@@ -232,6 +246,7 @@ module.exports = ({ route }) => {
     const byPartner = new Map();
     for (const r of chat.mine(me.id)) {            // newest first
       const other = r.user_id === me.id ? r.to_id : r.user_id;
+      if (Safety.hasBlocked(me, other)) continue;
       let c = byPartner.get(other);
       if (!c) { c = { last: r, unread: 0 }; byPartner.set(other, c); }
       if (r.user_id !== me.id && r.id > (seen[other] || 0)) c.unread++;
@@ -247,7 +262,7 @@ module.exports = ({ route }) => {
   route('GET', '/api/chat/dm/:name', (ctx) => {
     const me = ctx.user, p = partnerOf(ctx);
     const after = Number.parseInt(ctx.query.after, 10);
-    const rows = Number.isInteger(after) && after > 0 ? chat.threadSince(me.id, p.id, after, 100) : chat.thread(me.id, p.id, FIRST_LOAD);
+    const rows = (Number.isInteger(after) && after > 0 ? chat.threadSince(me.id, p.id, after, 100) : chat.thread(me.id, p.id, FIRST_LOAD)).filter((r) => !(r.user_id === p.id && Safety.hasBlocked(me, p.id)));
     const cutoff = Date.now() - REMOVED_MEMORY_MS;
     const seen = seenOf(me);
     const top = rows.reduce((m, r) => Math.max(m, r.id), seen[p.id] || 0);

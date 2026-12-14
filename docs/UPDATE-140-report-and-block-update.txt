@@ -1,0 +1,27 @@
+UPDATE 140 - v2.77.0 - Report and Block (Google Play user-generated-content rule)
+
+WHY
+Google Play needs apps with chat, private messages and profile photos to let players report bad content and block other players.
+
+PLAYERS CAN NOW
+- Tap Report or Block next to any message in the chat room (not the admin's - admins can be reported only), next to messages in a private chat,
+  at the top of a private chat, and on any player's profile.
+- Report: pick Spam / Abuse or harassment / Inappropriate content / Other. The message text is saved with the report when it is a message the
+  reporter could see. At most 8 reports an hour per player.
+- Block: the blocked player's room messages are hidden from the blocker; neither can send the other a private message; alerts (push and in-game)
+  from the blocked player are not delivered. The admin cannot be blocked. Up to 200 blocks.
+- Unblock: Me page > Blocked players > Unblock.
+
+ADMIN
+- Admin page > "Player reports": newest 300 reports with who, about whom, reason, the message text, and a "Mark handled" button.
+  To act on a message use Delete or Mute 24h next to it in the chat room (existing tools). Reports are kept in data/reports.json (on the volume).
+
+TECHNICAL
+- New: src/safety.js, src/routes/safety.js (GET/POST /api/blocks, DELETE /api/blocks/:name, POST /api/report, GET /api/admin/reports,
+  POST /api/admin/reports/:id/done), scripts/safety-test.js (8 checks, in npm test).
+- Changed: src/routes/chat.js (filters), src/notify.js (blocked senders), src/app.js (wires the routes), public/js/app.js, public/js/admin.js,
+  public/css/style.css, pages/privacy.html (one new row), sw.js cache v116, package.json 2.77.0.
+- Works in the website and the Android app. No Sketchware changes needed.
+
+GOOGLE PLAY CONSOLE
+- In the content rating questionnaire say the app has user-generated content (chat, profile photos) and that players can report and block.

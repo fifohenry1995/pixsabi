@@ -93,7 +93,7 @@ const drag = (u, puzzle, word, back) => {
   let last;
   for (const w of p.words) { const r = drag(ada, p, w); if (r.complete) { last = r; break; } }
   assert.ok(last && last.complete, 'the last word completes the level');
-  assert.strictEqual(last.coins_earned, 10); assert.strictEqual(ada.coins, c0 + 10);
+  assert.strictEqual(last.coins_earned, 10); assert.strictEqual(ada.coins, c0 + 10 + 10);   // plus 10 for the Word search Daily Five task
   assert.strictEqual(last.earned, 20 * n - 10 - 20, 'one first-letter hint (-10) and one revealed word (-20)');
   assert.strictEqual(ada.points, pts0 + last.earned);
   assert.strictEqual(last.level, 1);
@@ -109,7 +109,7 @@ const drag = (u, puzzle, word, back) => {
   const pz = call('GET /api/ws/state', bola).puzzle;
   assert.strictEqual(pz.level, 10);
   let fin; for (const w of pz.words) { const r = drag(bola, pz, w); if (r.complete) { fin = r; break; } }
-  assert.strictEqual(fin.chest.opened, 25); assert.strictEqual(bola.coins, c1 + 35);
+  assert.strictEqual(fin.chest.opened, 25); assert.strictEqual(bola.coins, c1 + 35 + 10);   // plus the Word search Daily Five task
   ok('level 10 opens a chest with 25 bonus coins');
 
   // ---- admin tools ----

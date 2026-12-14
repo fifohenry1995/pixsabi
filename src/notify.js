@@ -35,6 +35,7 @@ function notify(toId, n) {
   try {
     const u = db.users[toId];
     if (!u || u.alertsOff || toId === n.from) return false;
+    if (n.from && require('./safety').hasBlocked(u, n.from)) return false;   // the player blocked the sender
     if (!allowed(n.from || '', toId, n.kind)) return false;
     const title = String(n.title).slice(0, 80), body = String(n.body).slice(0, 140), url = String(n.url).slice(0, 100);
     inbox.add(toId, { kind: n.kind, title, body, url });

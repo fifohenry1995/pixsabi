@@ -1,7 +1,6 @@
 'use strict';
 // Run with: npm test (or: node scripts/entryfee-test.js)
-// Checks the race entry fee: paused by default with a clear message, the owner's switch, who pays what, refunds, the winner's 70%
-// reward and the game's 30%, plus the device and install counts.
+// Checks that races are free (an entry fee is ignored; old waiting races are refunded), plus the device and install counts.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,78 +29,37 @@ const ok = (n) => { passed++; console.log('  ok  ' + n); };
 const base = { category: 'Naija', levels: 20, maxPlayers: 4 };
 
 (async () => {
-  const boss = user('boss'), host = user('Hosty'), ada = user('Ada'), bola = user('Bola', 20);
+  const boss = user('boss'), host = user('Hosty'), ada = user('Ada'), bola = user('Bola', 500);
 
-  // ---- paused by default ----
-  assert.strictEqual(EntryFee.isOpen(), false);
-  await fails(403, () => call('POST /api/challenges', host, { body: { ...base, stake: 50 } }), 'This feature is not available currently.');
-  assert.strictEqual(host.coins, 500, 'no coins taken');
-  const free = await call('POST /api/challenges', host, { body: base });
-  assert.strictEqual(db.challenges[free.id].stake, 0);
-  ok('paused by default: a race with an entry fee says "This feature is not available currently." and takes nothing; free races still work');
-
-  // ---- the owner's switch ----
-  await fails(404, () => call('GET /api/admin/entryfee', host));
-  await fails(404, () => call('PUT /api/admin/entryfee/settings', host, { body: { open: true } }));
-  let info = await call('GET /api/admin/entryfee', boss);
-  assert.deepStrictEqual([info.open, info.percent], [false, 70]);
-  await call('PUT /api/admin/entryfee/settings', boss, { body: { open: true } });
-  assert.strictEqual((await call('GET /api/admin/entryfee', boss)).open, true);
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'entryfee.json'), 'utf8')).open, true, 'the switch is saved');
-  ok('only the owner sees and flips the switch, and it is saved');
-
-  // ---- creating and joining ----
-  for (const bad of [5, 2000, 12.5, -10, 'abc']) await fails(400, () => call('POST /api/challenges', host, { body: { ...base, stake: bad } }));
-  const made = await call('POST /api/challenges', host, { body: { ...base, stake: 50 } });
-  const id = made.id; const ch = db.challenges[id];
-  assert.deepStrictEqual([host.coins, ch.stake, ch.pot], [450, 50, 50]);
-  const pv = await call('GET /api/challenge-preview/:code', ada, { params: { code: id } });
-  assert.deepStrictEqual([pv.stake, pv.winnerPercent], [50, 70]);
-  await call('POST /api/challenges/join', ada, { body: { code: id } });
-  assert.deepStrictEqual([ada.coins, ch.pot], [450, 100]);
-  await fails(402, () => call('POST /api/challenges/join', bola, { body: { code: id } }), 'entry fee');
-  assert.strictEqual(bola.coins, 20);
-  ok('fees must be 10 to 1000 whole coins; host and joiners pay once; a player who cannot afford it is turned away');
-
-  // ---- paused again: nobody new can join, coins already paid stay safe ----
+  // ---- races are free: an entry fee in the request is ignored and nothing is taken ----
   const cyd = user('Cyd');
-  await call('PUT /api/admin/entryfee/settings', boss, { body: { open: false } });
-  await fails(403, () => call('POST /api/challenges/join', cyd, { body: { code: id } }), 'This feature is not available currently.');
-  assert.strictEqual(cyd.coins, 500);
-  await fails(403, () => call('POST /api/challenges', cyd, { body: { ...base, stake: 20 } }), 'not available');
-  await call('PUT /api/admin/entryfee/settings', boss, { body: { open: true } });
-  ok('while paused nobody can join or create a race with a fee, and nothing is taken');
+  const withFee = await call('POST /api/challenges', host, { body: { ...base, stake: 50, entryFee: 50 } });
+  assert.strictEqual(db.challenges[withFee.id].stake, 0, 'the race is free');
+  assert.strictEqual(host.coins, 500, 'no coins are taken');
+  await call('POST /api/challenges/join', ada, { body: { code: withFee.id } });
+  assert.strictEqual(ada.coins, 500, 'joining is free');
+  const pv = await call('GET /api/challenges/preview/:code', ada, { params: { code: withFee.id } }).catch(() => null);
+  if (pv) assert.strictEqual(pv.stake, 0);
+  ok('a race is always free: an entry fee in the request is ignored, and creating or joining takes no coins');
 
-  // ---- winner reward: 70%, the game keeps 30% ----
-  await call('POST /api/challenges/:id/start', host, { params: { id } });
-  ch.players[ada.id].solved = 3; ch.players[host.id].solved = 1;
-  const adaBefore = ada.coins;
-  ch.startedAt -= 24 * 3600 * 1000 * 4; dbm.flush();
-  R.endTimedRaces(); R.sweepStale && R.sweepStale();
-  if (ch.status !== 'finished') { ch.timeLimitMin = 5; ch.startedAt = Date.now() - 6 * 60000; R.endTimedRaces(); }
-  assert.strictEqual(ch.status, 'finished');
-  assert.strictEqual(ch.winner, ada.id);
-  assert.strictEqual(ada.coins, adaBefore + 70, 'the winner receives 70 of the 100 coins');
-  assert.strictEqual(ch.kept, 30);
-  const t = EntryFee.totals();
-  assert.deepStrictEqual([t.races, t.fees, t.paid, t.kept], [1, 100, 70, 30]);
-  assert.strictEqual(EntryFee.winnerShare(101), 70, 'an odd coin stays with the game');
-  const seen = await call('GET /api/challenges/:id', ada, { params: { id } });
-  assert.strictEqual(seen.prize, 70);
-  const words = []; JSON.stringify(seen, (k, v) => { if (typeof v === 'string') words.push(v); return v; });
-  assert.ok(!/stake|\bpot\b|\bbet\b|gambl/i.test(words.join(' ')), 'no gambling wording in what players are sent');
-  info = await call('GET /api/admin/entryfee', boss);
-  assert.deepStrictEqual([info.totals.fees, info.totals.paid, info.totals.kept], [100, 70, 30]);
-  ok('the winner receives 70% of the entry fees, the game keeps 30%, and the owner sees the totals');
+  // ---- a waiting race that still had an entry fee is refunded once and becomes free ----
+  const old = await call('POST /api/challenges', host, { body: base });
+  const och = db.challenges[old.id];
+  await call('POST /api/challenges/join', bola, { body: { code: old.id } });
+  // make it look like a race created before this change: both players paid 50
+  host.coins -= 50; bola.coins -= 50; och.stake = 50; och.pot = 100; och.players[host.id].staked = 50; och.players[bola.id].staked = 50;
+  const hostBefore = host.coins, bolaBefore = bola.coins;
+  assert.strictEqual(R.freeLegacyRaces(), 1);
+  assert.strictEqual(host.coins, hostBefore + 50); assert.strictEqual(bola.coins, bolaBefore + 50);
+  assert.deepStrictEqual([och.stake, och.pot, och.players[host.id].staked], [0, 0, 0]);
+  assert.strictEqual(R.freeLegacyRaces(), 0, 'only once');
+  assert.strictEqual(host.coins, hostBefore + 50, 'no second refund');
+  ok('a waiting race that still had an entry fee is refunded once and becomes free');
 
-  // ---- refunds: cancelled lobby ----
-  const m2 = await call('POST /api/challenges', host, { body: { ...base, stake: 40 } });
-  const hb = host.coins;
-  await call('POST /api/challenges/join', ada, { body: { code: m2.id } });
-  await call('POST /api/challenges/:id/cancel', host, { params: { id: m2.id } });
-  assert.strictEqual(host.coins, hb + 40); assert.strictEqual(ada.coins, adaBefore + 70);
-  assert.deepStrictEqual(EntryFee.totals().fees, 100, 'refunded fees are not counted as income');
-  ok('a cancelled race gives every entry fee back');
+  // ---- the owner no longer has an entry fee switch ----
+  assert.strictEqual(handlers['GET /api/admin/entryfee'], undefined);
+  assert.strictEqual(handlers['PUT /api/admin/entryfee/settings'], undefined);
+  ok('the admin entry fee switch is gone');
 
   // ---- devices and installs ----
   assert.strictEqual(Devices.typeOf('Mozilla/5.0 (Linux; Android 13; SM-A135F) Chrome/120 Mobile', false), 'android');
@@ -127,6 +85,6 @@ const base = { category: 'Naija', levels: 20, maxPlayers: 4 };
   assert.strictEqual(host.installedAt > 0, true, 'once installed, always counted');
   ok('devices: Android, iPhone/iPad, laptops counted once each; installs counted from the install event or the home screen icon; admin only');
 
-  console.log(`\n${passed} entry fee checks passed`);
+  console.log(`\n${passed} free race and device checks passed`);
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

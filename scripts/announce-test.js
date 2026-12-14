@@ -76,10 +76,10 @@ const rejects = async (fn, status) => { try { await fn(); } catch (e) { assert.s
   const coinsF = friend.coins, coinsT = inviter.coins;
   const first = solve(friend, 0);
   assert.strictEqual(first.inviteBonus, 50);
-  assert.strictEqual(friend.coins, coinsF + 10 + 50); assert.strictEqual(inviter.coins, coinsT + 50);
+  assert.strictEqual(friend.coins, coinsF + 10 + 10 + 50); assert.strictEqual(inviter.coins, coinsT + 50);   // solve 10 + Daily Five task 10 + invite bonus 50
   assert.strictEqual(inbox.list('tunde', 5)[0].kind, 'invite');
   assert.strictEqual(solve(friend, 1).inviteBonus, 0, 'only the first level pays');
-  assert.strictEqual(friend.coins, coinsF + 10 + 50 + 10); assert.strictEqual(inviter.coins, coinsT + 50);
+  assert.strictEqual(friend.coins, coinsF + 10 + 10 + 50 + 10); assert.strictEqual(inviter.coins, coinsT + 50);   // second solve: 10 only (the Naija Daily Five task was paid on the first)
   const info = call('GET /api/invite', inviter);
   assert.strictEqual(info.joined, 1); assert.strictEqual(info.solved, 1); assert.strictEqual(info.rewarded, 1);
   ok('both players get 50 coins when the friend solves their first level, once');
