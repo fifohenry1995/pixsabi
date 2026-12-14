@@ -1793,3 +1793,7 @@ FILES: see docs/UPDATE-146-circle-button-update.txt (cache v122)
 UPDATE 147 - v2.82.0 - Circle share message leads with the Google Play link, username and circle code.
 
 FILES: see docs/UPDATE-147-circle-play-link-update.txt (cache v123)
+
+UPDATE 148 - v2.82.1 - In the Android app, WhatsApp buttons copy the message instead of showing an error page.
+
+FILES: see docs/UPDATE-148-app-whatsapp-fix-update.txt (cache v124)

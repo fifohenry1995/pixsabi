@@ -1172,7 +1172,7 @@
               { big: String(x.solvedCount), small: 'levels done' },
             ],
             chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.solvedCount + x.chest.toGo },
-            share: `I just finished ${world} level ${x.solvedCount} on PixSabi! Can you beat me? ${location.origin}${appLine()}`,
+            share: `I just finished ${world} level ${x.solvedCount} on PixSabi! Can you beat me? ${homeLink('share')}`,
             button: 'Next level',
             // every Nth solved level (set on the admin page) a pop-up advert shows before the next puzzle
             onNext: () => NS.afterSolve(x.solvedCount, () => viewPlay()),
@@ -1358,7 +1358,7 @@
             { big: board.fmtTime(secs), small: 'time' },
           ],
           chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.level + x.chest.toGo },
-          share: `I just finished Word Search level ${x.level} on PixSabi in ${board.fmtTime(secs)}! Can you beat me? ${location.origin}${appLine()}`,
+          share: `I just finished Word Search level ${x.level} on PixSabi in ${board.fmtTime(secs)}! Can you beat me? ${homeLink('share')}`,
           button: x.allDone ? 'Back to home' : 'Next word search',
           onNext: () => (x.allDone ? (location.hash = '#/') : NS.afterSolve(x.level, () => viewWordSearch())),
         });
@@ -1547,7 +1547,7 @@
             { big: String(x.moves), small: 'slides' },
           ],
           chest: { opened: x.chest.opened, every: x.chest.every, toGo: x.chest.toGo, level: x.level + x.chest.toGo },
-          share: `I just solved sliding puzzle level ${x.level} on PixSabi in ${x.moves} slides and ${board.fmtTime(secs)}! Can you beat me? ${location.origin}${appLine()}`,
+          share: `I just solved sliding puzzle level ${x.level} on PixSabi in ${x.moves} slides and ${board.fmtTime(secs)}! Can you beat me? ${homeLink('share')}`,
           button: x.allDone ? 'Back to home' : 'Next puzzle',
           onNext: () => (x.allDone ? (location.hash = '#/') : NS.afterSolve(x.level, () => viewSlide())),
         });
@@ -1797,9 +1797,13 @@
   // Google Play link (empty until the owner sets PLAY_STORE_URL). Buttons use it on the website for Android and computers; share messages carry it for everybody.
   const playUrl = () => (!IN_APP && !isApple() && NS.playStore) || '';
   // The Google Play link with a tag, so Play Console can show how many installs came from player invites.
-  const playShareUrl = (base, username) => /[?&]id=/.test(base) && !/referrer=/.test(base)
-    ? `${base}&referrer=${encodeURIComponent('utm_source=pixsabi&utm_medium=invite&utm_campaign=' + username)}` : base;
-  const appLine = () => (NS.playStore ? ` Android app: ${NS.playStore}` : '');
+  const playShareUrl = (base, username, medium = 'invite') => /[?&]id=/.test(base) && !/referrer=/.test(base)
+    ? `${base}&referrer=${encodeURIComponent('utm_source=pixsabi&utm_medium=' + medium + '&utm_campaign=' + username)}` : base;
+  // The Google Play link tagged with the sharer's name and what was shared, or '' when no Play link is set.
+  const playTagged = (medium) => (NS.playStore ? playShareUrl(NS.playStore, (me && me.username) || 'player', medium) : '');
+  // What every share message points at: the Google Play download page when it is set, otherwise the website.
+  const homeLink = (medium) => playTagged(medium) || location.origin;
+  const appLine = () => '';
   function fillPlayBadge(a) {
     const u = playUrl();
     a.hidden = !u;
@@ -2073,7 +2077,9 @@
     try {
       const r = await api('/invite');
       main.textContent = '';
-      const link = `${location.origin}/?ref=${encodeURIComponent(r.username)}`;
+      const webLink = `${location.origin}/?ref=${encodeURIComponent(r.username)}`;
+      const play = playTagged('invite');
+      const link = play || webLink;
       const box = h('input', { type: 'text', readonly: true, value: link, id: 'inv-link', 'aria-label': 'Your invite link' });
       const copy = h('button', { class: 'btn', type: 'button' }, 'Copy link');
       copy.addEventListener('click', async () => {
@@ -2081,18 +2087,16 @@
         catch { box.select(); NS.toast('Press and hold the link to copy it'); }
       });
       // With a Google Play link set, the friend is sent to download the app first; they type your name when they sign up.
-      const play = NS.playStore ? playShareUrl(NS.playStore, r.username) : '';
       const msg = play
         ? `Download PixSabi free on Google Play and play Naija picture puzzles with me! ${play} When you sign up, type my username (${r.username}) under "Invited by a friend" and we both get ${r.reward} coins when you solve your first level. You can also play on the web: ${link}`
         : `Come play PixSabi with me! Sign up with my link and we both get ${r.reward} coins when you solve your first level: ${link}`;
-      const copyPlay = play ? h('button', { class: 'btn alt', type: 'button' }, 'Copy Google Play link') : null;
-      if (copyPlay) copyPlay.addEventListener('click', async () => { try { await navigator.clipboard.writeText(play); NS.toast('Google Play link copied'); } catch { NS.toast('Press and hold the message to copy it'); } });
+      const copyPlay = null;
       const total = Math.max(1, r.max), shown = Math.min(r.joined, total);
       main.append(
         h('h2', {}, 'Invite a friend'),
         h('div', { class: 'card stack' },
           h('p', {}, `Share your link. When your friend signs up and solves their first level, you both get `, coinIcon(14), ` ${r.reward} coins.`),
-          h('div', { class: 'field' }, h('label', { for: 'inv-link' }, 'Your invite link'), box),
+          h('div', { class: 'field' }, h('label', { for: 'inv-link' }, play ? 'Your Google Play invite link' : 'Your invite link'), box),
           h('div', { class: 'row' }, copy,
             h('a', { class: 'btn wa grow', target: '_blank', rel: 'noopener', href: 'https://wa.me/?text=' + encodeURIComponent(msg) }, 'Share on WhatsApp')),
           copyPlay,
@@ -2198,7 +2202,7 @@
             : {
               label: 'DAILY PUZZLE COMPLETE', answer: x.answer, fact: x.fact, factLocked: x.factLocked,
               rewards: [{ big: '+' + x.earned, small: 'points' }, { big: '+25', small: 'coins', coin: true }, { big: String(x.streak), small: 'day streak' }],
-              share: `I solved today's PixSabi puzzle and I'm on a ${x.streak}-day streak! Can you beat me? ${location.origin}${appLine()}`,
+              share: `I solved today's PixSabi puzzle and I'm on a ${x.streak}-day streak! Can you beat me? ${homeLink('share')}`,
               button: 'Done', onNext: viewDaily,
             });
         },
@@ -2218,14 +2222,17 @@
     const n = levels || 20;
     const cat = category ? ` Category: ${category}.` : '';
     const feeText = stake ? ` Entry fee: ${stake} coins. The fastest solver wins the reward.` : '';
+    const play = playTagged('race');
+    const how = play ? ` Get the app: ${play} then open Challenge and enter code ${code}. Already playing? Open: ${url}` : ` Use code ${code} or open: ${url}`;
     const text = group
-      ? `Join my PixSabi group race! Look, think, answer: ${n} levels. First to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}`
-      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${feeText} Use code ${code} or open: ${url}${appLine()}`;
+      ? `Join my PixSabi group race! Look, think, answer: ${n} levels. First to finish all ${n} wins.${cat}${feeText}${how}`
+      : `I dey challenge you for PixSabi! Look, think, answer. Race me over ${n} levels, first to finish all ${n} wins.${cat}${feeText}${how}`;
     return { url, text, wa: `https://wa.me/?text=${encodeURIComponent(text)}` };
   }
   function watchShare(code, rounds, stake) {
     const url = `${location.origin}/#/watch/${code}`;
-    const text = `I am in a live Contest in PixSabi. Come watch the Match and show support. ${url}${appLine()}`;
+    const play = playTagged('watch');
+    const text = `I am in a live Contest in PixSabi. Come watch the Match and show support. ${play ? `Get the app: ${play} Already playing? Open: ${url}` : url}`;
     return { url, text, wa: `https://wa.me/?text=${encodeURIComponent(text)}` };
   }
   const watchingText = (n) => (n > 0 ? `👀 ${n} watching` : '');
@@ -2235,6 +2242,24 @@
       h('a', { class: 'btn alt grow', href: w.wa, target: '_blank', rel: 'noopener' }, 'Share watch link'),
       h('button', { class: 'btn alt grow', type: 'button', onclick: () => copyText(w.text) }, 'Copy watch link'));
   }
+  // Inside the Android app the WebView cannot open WhatsApp (it hands the link to a "whatsapp://" address it does not know and shows an error page).
+  // So in the app a WhatsApp button copies the message instead, and the player pastes it into WhatsApp.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+    if (!a || !IN_APP) return;
+    e.preventDefault();
+    let text = '';
+    try { text = new URL(a.href).searchParams.get('text') || ''; } catch { /* leave empty */ }
+    if (!text) return;
+    const done = () => NS.toast('Message copied. Open WhatsApp and paste it to your friend.');
+    const fallback = () => {
+      const t = h('textarea', { readonly: true }, text); t.value = text;
+      const close = showDialog(h('div', { class: 'stack' }, h('h3', {}, 'Copy this message'), t, h('button', { class: 'btn block', type: 'button', onclick: () => close() }, 'Done')));
+      t.focus(); t.select();
+    };
+    try { navigator.clipboard.writeText(text).then(done, fallback); } catch { fallback(); }
+  }, true);
+
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); NS.toast('Copied'); }
     catch { NS.toast('Could not copy. Select the text and copy it yourself.', true); }
@@ -3580,7 +3605,9 @@
       main.textContent = '';
       const link = quizLink(r.code);
       const hosted = r.kind === 'hosted', marathon = r.kind === 'marathon', solo = r.kind === 'solo' || marathon;
-      const msg = hosted ? `Join my quiz "${r.title}" on PixSabi. Code: ${r.code}\n${link}` : `Join my ${r.category} ${r.kind === 'match' ? 'match' : 'contest'} on PixSabi. Same questions for everyone. Code: ${r.code}\n${link}`;
+      const qp = playTagged('quiz');
+      const tail = qp ? `Get the app: ${qp}\nThen open Quiz and enter the code. Already playing? Open: ${link}` : link;
+      const msg = hosted ? `Join my quiz "${r.title}" on PixSabi. Code: ${r.code}\n${tail}` : `Join my ${r.category} ${r.kind === 'match' ? 'match' : 'contest'} on PixSabi. Same questions for everyone. Code: ${r.code}\n${tail}`;
       const m = r.mine;
       const pill = (t) => h('span', { class: 'gp-pill' }, t);
       main.append(quizHead((r.emoji ? r.emoji + ' ' : '') + r.title, r.categoryId ? `#/quiz/cat/${r.categoryId}` : '#/quiz'),
@@ -3711,7 +3738,7 @@
   function circleShare(c) {
     // With a Google Play link set, friends are sent to download the app first (tagged with your name for Play Console),
     // then join with your name (50 coins each) and the circle code. Friends who already play can tap the circle link.
-    const play = NS.playStore ? playShareUrl(NS.playStore, me.username) : '';
+    const play = playTagged('circle');
     const msg = play
       ? `Join my PixSabi circle "${c.name}" and race with us!\n1. Get the app: ${play}\n2. Sign up and type ${me.username} under "Invited by a friend?" (we both get 50 coins)\n3. Open My Circle, tap Join with a code and enter ${c.code}\nAlready playing? Tap ${circleLink(c.code)}`
       : `Join my PixSabi circle "${c.name}" and race with us! Tap ${circleLink(c.code)} (or enter code ${c.code} under My Circle).`;

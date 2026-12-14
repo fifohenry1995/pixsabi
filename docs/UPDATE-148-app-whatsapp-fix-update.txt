@@ -1,0 +1,7 @@
+UPDATE 148 - v2.82.1 - WhatsApp buttons inside the Android app
+
+PROBLEM: in the app, "Share on WhatsApp" opened an error page (net::ERR_UNKNOWN_URL_SCHEME). The WebView cannot open whatsapp:// addresses.
+FIX: inside the app every WhatsApp button now copies the message and shows "Message copied. Open WhatsApp and paste it to your friend." The player stays on the same page. On the website the buttons still open WhatsApp as before.
+(If you later want the button to open WhatsApp directly from the app, that needs a small change to the WebView in Sketchware.)
+
+FILES: public/js/app.js, package.json, public/sw.js (cache v124)
