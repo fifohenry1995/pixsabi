@@ -1,0 +1,3 @@
+UPDATE 146 - v2.81.1 - A My Circle button on the Me (profile) page, under Friends and news, next to Invite a friend and My treasures. It opens the My Circle page.
+
+FILES: public/js/app.js, package.json, public/sw.js (cache v122)

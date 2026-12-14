@@ -1785,3 +1785,11 @@ FILES: see docs/UPDATE-144-smaller-welcome-update.txt (cache v120)
 UPDATE 145 - v2.81.0 - Daily rival: 8am morning alert, pop-up returns up to 3 times a day.
 
 FILES: see docs/UPDATE-145-rival-alerts-update.txt (cache v121)
+
+UPDATE 146 - v2.81.1 - My Circle button on the Me page.
+
+FILES: see docs/UPDATE-146-circle-button-update.txt (cache v122)
+
+UPDATE 147 - v2.82.0 - Circle share message leads with the Google Play link, username and circle code.
+
+FILES: see docs/UPDATE-147-circle-play-link-update.txt (cache v123)

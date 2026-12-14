@@ -1,0 +1,11 @@
+UPDATE 147 - v2.82.0 - Circle invites lead with the Google Play link
+
+When PLAY_STORE_URL is set on Railway, "Share on WhatsApp" and "Copy invite message" on a circle now send:
+ 1. the Google Play download link, tagged with the player's username (shows in Play Console),
+ 2. "type <username> under Invited by a friend?" at sign-up (both get 50 coins),
+ 3. "open My Circle > Join with a code > <CODE>",
+ and the web circle link for friends who already play.
+Without PLAY_STORE_URL the message is the web circle link plus the code, as before.
+Note: Google Play cannot pass the circle code into the app by itself, so new players type the code once.
+
+FILES: public/js/app.js, package.json, public/sw.js (cache v123)

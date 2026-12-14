@@ -3253,6 +3253,7 @@
       h('div', { class: 'card' },
         h('h3', {}, 'Friends and news'),
         h('a', { class: 'btn block', href: '#/invite' }, 'Invite a friend (50 coins each)'),
+        h('div', { class: 'field' }, h('a', { class: 'btn alt block', href: '#/circle' }, 'My Circle')),
         h('div', { class: 'field' }, h('a', { class: 'btn alt block', href: '#/treasures' }, 'My treasures')),
         h('div', { class: 'field' }, h('a', { class: 'btn alt block', href: '#/news' }, 'Announcements'))),
       accountCards(),
@@ -3708,12 +3709,17 @@
   // ---------- My Circle ----------
   const circleLink = (code) => `${location.origin}/#/circle/${code}`;
   function circleShare(c) {
-    const msg = `Join my PixSabi circle "${c.name}" and race with us! Tap ${circleLink(c.code)} (or enter code ${c.code} under My Circle).`;
+    // With a Google Play link set, friends are sent to download the app first (tagged with your name for Play Console),
+    // then join with your name (50 coins each) and the circle code. Friends who already play can tap the circle link.
+    const play = NS.playStore ? playShareUrl(NS.playStore, me.username) : '';
+    const msg = play
+      ? `Join my PixSabi circle "${c.name}" and race with us!\n1. Get the app: ${play}\n2. Sign up and type ${me.username} under "Invited by a friend?" (we both get 50 coins)\n3. Open My Circle, tap Join with a code and enter ${c.code}\nAlready playing? Tap ${circleLink(c.code)}`
+      : `Join my PixSabi circle "${c.name}" and race with us! Tap ${circleLink(c.code)} (or enter code ${c.code} under My Circle).`;
     return h('div', { class: 'stack' },
       h('div', { class: 'circle-code' }, h('span', { class: 'muted' }, 'Circle code'), h('b', {}, c.code)),
       h('div', { class: 'row-btns' },
         h('a', { class: 'btn small', href: 'https://wa.me/?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, 'Share on WhatsApp'),
-        h('button', { class: 'btn small alt', type: 'button', onclick: () => copyText(circleLink(c.code)) }, 'Copy link'),
+        h('button', { class: 'btn small alt', type: 'button', onclick: () => copyText(play ? msg : circleLink(c.code)) }, play ? 'Copy invite message' : 'Copy link'),
         h('button', { class: 'btn small alt', type: 'button', onclick: async () => {
           try { await api('/chat', { method: 'POST', body: { text: `Join my circle "${c.name}": ${c.code}` } }); NS.toast('Shared in the chat room.'); }
           catch (e) { NS.toast(e.message, true); }
