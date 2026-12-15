@@ -1878,8 +1878,7 @@
         avatarEl(me.avatar, me.username, 'big', me.title ? me.title.tier : undefined),
         h('div', { class: 'grow' },
           h('div', { class: 'home-name' }, `Welcome back, ${me.username}`, me.premium ? ' ' : null, me.premium ? premiumMark() : null),
-          h('div', { class: 'muted' }, me.title ? `${me.title.icon} ${me.title.name}` + (next ? ` · ${next.min - me.points} points to ${next.name}` : '') : '')),
-        treasureBadge(me.showcase, true));
+          h('div', { class: 'muted' }, me.title ? `${me.title.icon} ${me.title.name}` + (next ? ` · ${next.min - me.points} points to ${next.name}` : '') : '')));
       main.append(helloEl);
 
       const latest = news.items[0];
@@ -2954,7 +2953,40 @@
       return h('div', { class: 'chat-msg chat-result', hidden: off ? true : null, 'data-id': String(m.id), role: 'status' },
         h('div', { class: 'rs-line' }, who(m.result.winner), ' just won a race' + size + '!', h('span', { class: 'chat-time' }, timeOf(m.at)), del));
     }
+    function pollEl(m) {
+      const p = m.poll;
+      const box = h('div', { class: 'chat-msg chat-poll', 'data-id': String(m.id) });
+      const paint = (st) => {
+        box.textContent = '';
+        const ended = st.ended || Date.now() > st.ends;
+        const total = Math.max(1, (st.counts || []).reduce((x, y) => x + y, 0));
+        const canVote = !st.mine && !ended && st.voted == null;
+        box.append(h('div', { class: 'chat-body poll-card' },
+          h('div', { class: 'chat-head' }, h('a', { class: 'chat-name', href: profileLink(m.username) }, m.username), h('span', { class: 'chat-time' }, 'asks the room')),
+          h('div', { class: 'chat-text' }, st.question || p.question),
+          ...st.options.map((o, i) => {
+            const n = st.counts ? st.counts[i] : null;
+            const inner = [h('b', {}, String.fromCharCode(65 + i)), h('span', { class: 'poll-opt-text' }, o)];
+            if (n != null) inner.push(h('span', { class: 'poll-n' }, String(n)));
+            const el = h(canVote ? 'button' : 'div', { class: 'poll-opt' + (st.voted === i ? ' mine' : ''), ...(canVote ? { type: 'button', onclick: async () => {
+              try {
+                const r = await api(`/quizpoll/${st.id}/vote`, { method: 'POST', body: { idx: i } });
+                paint({ ...st, voted: i, counts: r.counts });
+                if (r.reward) { setStats({ coins: r.coins }); NS.toast(`Thanks for voting! You get ${r.reward} coin.`); } else NS.toast('Thanks for voting!');
+              }
+              catch (e) { NS.toast(e.message, true); }
+            } } : {}) }, ...inner);
+            if (n != null) el.style.setProperty('--fill', Math.round((n / total) * 100) + '%');
+            return el;
+          }),
+          h('div', { class: 'muted poll-note' }, ended ? 'Voting closed.' : st.mine ? 'Your friends are voting...' : st.voted != null ? 'Thanks for voting!' : 'Tap the answer you think is right. Voting lasts 30 seconds. You get 1 coin for voting.')));
+      };
+      paint({ id: p.id, question: p.question, options: p.options, ends: p.ends, ended: p.ended, mine: p.mine, voted: p.voted, counts: p.counts });
+      if (!p.ended) setTimeout(async () => { try { const r = await api('/quizpoll/' + p.id); if (box.isConnected) paint({ ...r, question: p.question }); } catch { /* leave it */ } }, Math.max(500, p.ends - Date.now() + 700));
+      return box;
+    }
     function rowEl(m) {
+      if (m.poll) return pollEl(m);
       if (m.result) return resultEl(m);
       note2(m);
       const name = h('a', { class: 'chat-name', href: profileLink(m.username) }, m.username);
@@ -3659,7 +3691,7 @@
       let done = false;
       const btns = q.options.map((o, i) => h('button', { class: 'quiz-opt-btn', type: 'button', onclick: () => send(i) }, h('span', { class: 'quiz-letter' }, String.fromCharCode(65 + i)), o));
       const send = async (idx) => {
-        if (done) return; done = true; stop();
+        if (done) return; done = true; stop(); stopPoll();
         btns.forEach((b) => { b.disabled = true; });
         try {
           const a = await api(`/quiz/${code}/answer`, { method: 'POST', body: { q: q.idx, idx } });
@@ -3673,8 +3705,45 @@
           next.focus();
         } catch (e) { note.textContent = e.message; next.hidden = false; next.textContent = 'Reload'; next.onclick = load; }
       };
+      // Lifelines (solo rounds and marathons): 50/50 removes two wrong answers, Ask the room lets the chat room vote.
+      const ll = q.lifelines;
+      const tally = h('div', { class: 'll-tally', hidden: true, 'aria-live': 'polite' });
+      let pollTimer = 0;
+      const stopPoll = () => { clearInterval(pollTimer); pollTimer = 0; };
+      const applyFifty = (remove) => { for (const i of remove) { btns[i].disabled = true; btns[i].classList.add('struck'); } };
+      let leftN = ll ? ll.left : 0;
+      const leftEl = h('span', { class: 'muted' }, ll ? `${ll.left} left` : '');
+      const llBtn = (label, cost, kind) => h('button', { class: 'btn small alt ll-btn', type: 'button', onclick: async (e) => {
+        const b = e.currentTarget; b.disabled = true;
+        try {
+          const r = await api(`/quiz/${code}/lifeline`, { method: 'POST', body: { kind } });
+          setStats({ coins: r.coins });
+          leftN = Math.max(0, leftN - 1); leftEl.textContent = `${leftN} left`;
+          if (kind === 'fifty') applyFifty(r.remove); else watchPoll(r.id, r.ends);
+          if (kind === 'ask') NS.toast('Your question is in the chat room. Votes are coming in.');
+        } catch (ex) { NS.toast(ex.message, true); b.disabled = false; }
+      } }, `${label} \u00b7 ${cost}`, coinIcon(12));
+      const paintTally = (r) => {
+        tally.hidden = false; tally.textContent = '';
+        const total = Math.max(1, (r.counts || []).reduce((x, y) => x + y, 0));
+        const secs = Math.max(0, Math.ceil((r.ends - Date.now()) / 1000));
+        tally.append(h('div', { class: 'muted' }, r.ended || secs <= 0 ? 'The room has voted:' : `The room is voting... ${secs}s`));
+        (r.counts || r.options.map(() => 0)).forEach((n, i) => tally.append(h('div', { class: 'll-row' }, h('b', {}, String.fromCharCode(65 + i)),
+          h('div', { class: 'll-bar' }, (() => { const f = h('i'); f.style.width = Math.round((n / total) * 100) + '%'; return f; })()), h('span', {}, String(n)))));
+      };
+      const watchPoll = (id, ends) => {
+        const once = async () => {
+          if (!alive() || done) { stopPoll(); return; }
+          try { const r = await api('/quizpoll/' + id); paintTally(r); if (r.ended) stopPoll(); } catch { stopPoll(); }
+        };
+        once(); stopPoll(); pollTimer = setInterval(once, 2000);
+      };
       main.append(h('div', { class: 'row' }, h('b', { class: 'grow' }, q.marathon ? `Question ${q.idx + 1} · ${'❤️'.repeat(q.lives)}${'🖤'.repeat(Math.max(0, 3 - q.lives))}` : `Question ${q.idx + 1} of ${q.total}`), h('span', { class: 'quiz-score' }, `⭐ ${q.score}`), left),
-        barWrap, h('div', { class: 'card quiz-question' }, h('h3', {}, q.q)), h('div', { class: 'quiz-opts' }, btns), note, next);
+        barWrap, h('div', { class: 'card quiz-question' }, h('h3', {}, q.q)),
+        ll ? h('div', { class: 'row ll-row-btns' }, llBtn('50/50', ll.cost.fifty, 'fifty'), llBtn('Ask the room', ll.cost.ask, 'ask'), leftEl) : null,
+        h('div', { class: 'quiz-opts' }, btns), tally, note, next);
+      if (ll && ll.fifty) applyFifty(ll.fifty);
+      if (ll && ll.ask) watchPoll(ll.ask.id, ll.ask.ends);
       const end = Date.now() + q.remainingMs, total = q.secs * 1000;
       const tick = () => {
         if (!alive()) { stop(); return; }

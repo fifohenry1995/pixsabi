@@ -1801,3 +1801,15 @@ FILES: see docs/UPDATE-148-app-whatsapp-fix-update.txt (cache v124)
 UPDATE 149 - v2.82.2 - Privacy page: Paystack removed, wording says payments are website only.
 
 FILES: see docs/UPDATE-149-privacy-payment-wording-update.txt (cache v125)
+
+UPDATE 150 - v2.82.3 - Welcome bar spacing fix, treasure badge removed from Home.
+
+FILES: see docs/UPDATE-150-welcome-spacing-update.txt (cache v126)
+
+UPDATE 151 - v2.83.0 - Quiz lifelines: 50/50 (10 coins) and Ask the room (15 coins, chat room votes).
+
+FILES: see docs/UPDATE-151-quiz-lifelines-update.txt (cache v127)
+
+UPDATE 152 - v2.83.1 - 1 coin for voting on Ask the room (up to 10 a day).
+
+FILES: see docs/UPDATE-152-voter-reward-update.txt (cache v128)

@@ -649,7 +649,7 @@ details[open] > summary { margin-bottom: 8px; }
 .home-hello .muted { font-size: 0.75rem; line-height: 1.25; }
 .home-hello .avatar.big { width: 40px; height: 40px; border-width: 2px; }
 .home-hello .avatar.big.initial { font-size: 1.15rem; }
-main > .home-hello { margin-top: -12px; margin-bottom: -4px; }
+main > .home-hello { margin-top: 8px; margin-bottom: 2px; }
 .streak-card { display: flex; flex-direction: column; gap: 12px; }
 .streak-big { font-family: Georgia, serif; font-weight: 700; font-size: 1.3rem; line-height: 1.1; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -1068,3 +1068,19 @@ button.d5-row { cursor: pointer; }
 .fab-dot[hidden] { display: none; }
 
 .rival-gap { font-size: 1.5rem; font-weight: 800; color: var(--gold-hi); margin: 0; }
+
+/* Quiz lifelines and the chat poll card */
+.ll-row-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ll-btn { display: inline-flex; align-items: center; gap: 4px; }
+.quiz-opt-btn.struck { opacity: 0.25; text-decoration: line-through; }
+.ll-tally { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); }
+.ll-row { display: flex; align-items: center; gap: 8px; }
+.ll-bar { flex: 1; height: 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.ll-bar i { display: block; height: 100%; background: var(--gold, #f5b82e); transition: width 0.4s; }
+.poll-card { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.chat-poll { width: 100%; }
+.poll-opt { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.18); background: linear-gradient(90deg, rgba(var(--gold-rgb), 0.28) var(--fill, 0%), transparent var(--fill, 0%)); color: inherit; }
+.poll-opt.mine { border-color: var(--gold, #f5b82e); }
+.poll-opt-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.poll-n { font-weight: 800; }
+.poll-note { font-size: 0.75rem; }

@@ -166,7 +166,7 @@ module.exports = ({ route }) => {
     const order = Quiz.orderFor(row.code, p.user_id, i, item.options.length);
     const total = row.secs * 1000;
     const marathon = row.kind === 'marathon';
-    return { idx: i, total: marathon ? 0 : qs.length, ...(marathon ? { marathon: true, lives: Math.max(0, Trivia.L.marathonLives - wrongOf(p)) } : {}), q: item.q, options: order.map((k) => item.options[k]), secs: row.secs, remainingMs: Math.max(0, total - (now - p.served_at)), score: p.score };
+    return { idx: i, total: marathon ? 0 : qs.length, ...(marathon ? { marathon: true, lives: Math.max(0, Trivia.L.marathonLives - wrongOf(p)) } : {}), q: item.q, options: order.map((k) => item.options[k]), secs: row.secs, remainingMs: Math.max(0, total - (now - p.served_at)), score: p.score, lifelines: require('../lifelines').stateFor(row, p.user_id, i) };
   };
 
   route('GET', '/api/quiz/:code/play', (ctx) => {

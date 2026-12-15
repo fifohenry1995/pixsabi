@@ -115,8 +115,19 @@ function resultView(row) {
   return { id: row.id, username: 'PixSabi', avatar: null, title: '', icon: '', tier: 1, admin: false, premium: false, text, at: row.created_at, mine: false, pinned: false, edited: false, mentions: [], challenge: null, result: { winner: r.w, players: r.n || 0 } };
 }
 
+function pollView(row, me) {
+  const card = require('../lifelines').cardFor(row, me);
+  const u = db.users[row.user_id];
+  if (!card) return null;
+  return { id: row.id, username: u ? u.username : row.username, avatar: u ? avatarUrl(u) : null, ...(u ? tagOf(u.points) : { title: '', icon: '', tier: 1 }),
+    admin: false, premium: false, text: '', at: row.created_at, mine: row.user_id === me.id, pinned: false, edited: false, mentions: [], poll: card };
+}
+
 function view(row, me) {
   if (row.text.charCodeAt(0) === 1) return resultView(row);
+  if (row.text.charCodeAt(0) === 2) {
+    return pollView(row, me) || { id: row.id, username: 'PixSabi', avatar: null, title: '', icon: '', tier: 1, admin: false, premium: false, text: 'This question has ended.', at: row.created_at, mine: false, pinned: false, edited: false, mentions: [] };
+  }
   const u = db.users[row.user_id];
   return {
     edited: !!row.edited_at, mentions: mentionsIn(row.text).map((x) => x.username),
@@ -146,6 +157,7 @@ function forget(id) {
 
 module.exports = ({ route }) => {
   module.exports.hasLink = hasLink;
+  module.exports.touchedEdit = touchedEdit;
   route('GET', '/api/stats', (ctx) => ({ ...totals(ctx.user), categories: P.categories().map((c) => c.name), turnstile: require('../turnstile').siteKey(), playStore: require('../playstore').url() }));
   route('GET', '/api/presence', (ctx) => totals(ctx.user), { auth: true }); // being authenticated already marked the player online
 
@@ -227,6 +239,7 @@ module.exports = ({ route }) => {
     const u = ctx.user;
     const row = chat.get(Number.parseInt(ctx.params.id, 10));
     if (!row || row.user_id !== u.id) throw new HttpError(404, 'That message is not yours or is already gone.');
+    if (row.text.charCodeAt(0) <= 2) throw new HttpError(400, 'This message cannot be edited.');
     if (!row.to_id) roomOpen(u);
     const text = checkText(u, ctx.body.text, { count: false });
     if (text !== row.text) { chat.edit(row.id, text); touchedEdit(row.id); }

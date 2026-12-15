@@ -1,0 +1,6 @@
+UPDATE 152 - v2.83.1 - Thank-you coin for voting in "Ask the room"
+
+Anybody who votes on an "Ask the room" card in the chat gets 1 coin and a "Thanks for voting! You get 1 coin." message. Limit: 10 coins a day per player (Lagos time); after that the vote still counts and they are thanked, with no coin. The voting card now says "You get 1 coin for voting."
+Asker cannot vote on their own question; blocked players cannot vote.
+
+FILES: src/lifelines.js, src/routes/lifelines.js, public/js/app.js, scripts/lifeline-test.js, package.json, public/sw.js (cache v128)

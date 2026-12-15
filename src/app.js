@@ -396,6 +396,7 @@ require('./routes/solo')({ route });
 require('./routes/daily')({ route });
 require('./routes/dailyfive')({ route });
 require('./routes/circles')({ route });
+require('./routes/lifelines')({ route });
 require('./routes/rival')({ route });
 require('./routes/wordsearch')({ route });
 require('./routes/slide')({ route });

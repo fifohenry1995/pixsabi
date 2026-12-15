@@ -1,0 +1,3 @@
+UPDATE 150 - v2.82.3 - Home welcome bar: space restored under the top bar (picture and name no longer tucked under the green line), and the treasure badge no longer shows on Home (it still shows on profiles).
+
+FILES: public/css/style.css, public/js/app.js, package.json, public/sw.js (cache v126)
