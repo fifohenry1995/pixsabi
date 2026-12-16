@@ -2245,7 +2245,8 @@
   // So in the app a WhatsApp button copies the message instead, and the player pastes it into WhatsApp.
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
-    if (!a || !IN_APP) return;
+    // An app version that can open other apps adds PixLinks to its browser name: then the link opens WhatsApp itself.
+    if (!a || !IN_APP || /PixLinks/.test(navigator.userAgent)) return;
     e.preventDefault();
     let text = '';
     try { text = new URL(a.href).searchParams.get('text') || ''; } catch { /* leave empty */ }

@@ -1813,3 +1813,11 @@ FILES: see docs/UPDATE-151-quiz-lifelines-update.txt (cache v127)
 UPDATE 152 - v2.83.1 - 1 coin for voting on Ask the room (up to 10 a day).
 
 FILES: see docs/UPDATE-152-voter-reward-update.txt (cache v128)
+
+UPDATE 153 - v2.83.2 - Game name and level no longer hidden by the theme strip.
+
+FILES: see docs/UPDATE-153-theme-strip-spacing-update.txt (cache v129)
+
+UPDATE 154 - v2.83.3 - WhatsApp/social links open other apps when the app says PixLinks.
+
+FILES: see docs/UPDATE-154-app-links-update.txt (cache v130)

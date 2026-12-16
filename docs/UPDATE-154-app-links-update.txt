@@ -1,0 +1,3 @@
+UPDATE 154 - v2.83.3 - In the Android app, WhatsApp and social links open the other app when the app version adds the word PixLinks to its browser name (Sketchware link-handling code). Older app versions without it still copy the message instead of showing an error.
+
+FILES: public/js/app.js, package.json, public/sw.js (cache v130)

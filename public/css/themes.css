@@ -159,3 +159,7 @@ html:not([data-theme="classic"]) .th-card[aria-pressed="true"] { border-color: v
 .th-card b { font-size: 0.9rem; }
 .th-card small { font-size: 0.72rem; color: var(--muted); line-height: 1.3; }
 .th-on { font-size: 0.72rem; font-weight: 800; color: var(--green); min-height: 1em; }
+
+/* The pattern strip hangs 10px below the top bar: keep the game name and level clear of it */
+html[data-theme="kente"] .solo-bar, html[data-theme="adire"] .solo-bar, html[data-theme="ankara"] .solo-bar, html[data-theme="mudcloth"] .solo-bar, html[data-theme="ndebele"] .solo-bar { margin-top: 10px; }
+html[data-theme="kente"] main > .round-pill, html[data-theme="adire"] main > .round-pill, html[data-theme="ankara"] main > .round-pill, html[data-theme="mudcloth"] main > .round-pill, html[data-theme="ndebele"] main > .round-pill { margin-top: 10px; }
