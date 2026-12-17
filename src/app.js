@@ -349,11 +349,16 @@ function serveStatic(req, res, url) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
     const ext = path.extname(file).toLowerCase();
-    if (file === path.join(PUBLIC_DIR, 'index.html') && Adsense.publisher()) {
-      // the home page carries the AdSense verification tag (and the AdSense script when it is switched on)
+    if (file === path.join(PUBLIC_DIR, 'index.html')) {
+      // the home page carries the share-preview tags (with this site's own address) and the AdSense verification tag (and script when it is switched on)
       return fs.readFile(file, 'utf8', (e2, html) => {
         if (e2) { res.writeHead(404, SECURITY_HEADERS); return res.end('Not found'); }
-        const { body, encoding } = Compress.dynamic(req, MIME['.html'], Buffer.from(Adsense.injectHead(html)));
+        const host = String(req.headers.host || '');
+        const proto = /^(localhost|127\.)/.test(host) ? 'http' : 'https';
+        const origin = /^[a-z0-9.-]+(:\d+)?$/i.test(host) ? `${proto}://${host}` : '';
+        let page = html.replace(/__ORIGIN__/g, origin);
+        if (Adsense.publisher()) page = Adsense.injectHead(page);
+        const { body, encoding } = Compress.dynamic(req, MIME['.html'], Buffer.from(page));
         res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding', ...(encoding ? { 'Content-Encoding': encoding } : {}), 'Content-Length': body.length, ...SECURITY_HEADERS });
         res.end(req.method === 'HEAD' ? undefined : body);
       });

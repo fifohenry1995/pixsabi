@@ -1,0 +1,3 @@
+UPDATE 156 - v2.83.5 - With the five African pattern themes, every screen (Play games, Word Search, Slide Puzzle, Chat, Challenge, Daily, Ranks, Me, Circle...) now starts 10px lower, so the pattern strip under the top bar never covers any text. This replaces the earlier fix that only moved the game name and level.
+
+FILES: public/css/themes.css, package.json, public/sw.js (cache v132)

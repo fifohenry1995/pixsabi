@@ -1821,3 +1821,11 @@ FILES: see docs/UPDATE-153-theme-strip-spacing-update.txt (cache v129)
 UPDATE 154 - v2.83.3 - WhatsApp/social links open other apps when the app says PixLinks.
 
 FILES: see docs/UPDATE-154-app-links-update.txt (cache v130)
+
+UPDATE 155 - v2.83.4 - Shorter invite message (one Play link) and share-preview tags on the website.
+
+FILES: see docs/UPDATE-155-shorter-invite-and-preview-update.txt (cache v131)
+
+UPDATE 156 - v2.83.5 - Theme strip no longer covers text on any screen.
+
+FILES: see docs/UPDATE-156-theme-strip-all-screens-update.txt (cache v132)

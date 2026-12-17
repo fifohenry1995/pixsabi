@@ -2087,7 +2087,7 @@
       });
       // With a Google Play link set, the friend is sent to download the app first; they type your name when they sign up.
       const msg = play
-        ? `Download PixSabi free on Google Play and play Naija picture puzzles with me! ${play} When you sign up, type my username (${r.username}) under "Invited by a friend" and we both get ${r.reward} coins when you solve your first level. You can also play on the web: ${link}`
+        ? `Play PixSabi, the Naija picture puzzle game, free on Google Play! ${play}\nWhen you sign up, type my username (${r.username}) under "Invited by a friend" and we both get ${r.reward} coins.`
         : `Come play PixSabi with me! Sign up with my link and we both get ${r.reward} coins when you solve your first level: ${link}`;
       const copyPlay = null;
       const total = Math.max(1, r.max), shown = Math.min(r.joined, total);

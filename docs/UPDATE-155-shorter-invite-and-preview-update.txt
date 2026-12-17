@@ -1,0 +1,9 @@
+UPDATE 155 - v2.83.4 - Shorter invite message and a link preview for the website
+
+1. The invite message showed the Google Play link twice (once as "play on the web"). It now has one link and two short lines:
+   "Play PixSabi, the Naija picture puzzle game, free on Google Play! <Play link>
+    When you sign up, type my username (name) under "Invited by a friend" and we both get 50 coins."
+2. The website home page now has share-preview tags (name, description and the app icon), built with the site's own address, so a PixSabi website link shows a small card in WhatsApp and other chats.
+NOTE: a Google Play link shows its own preview (app icon and screenshots) only after the app is published on Google Play. Until then WhatsApp shows just the plain link. WhatsApp previews only the first link in a message, so the message keeps one link.
+
+FILES: public/js/app.js, public/index.html, src/app.js, package.json, public/sw.js (cache v131)
