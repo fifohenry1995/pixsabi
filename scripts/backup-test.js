@@ -127,3 +127,9 @@ const pack = (entries) => zlib.gzipSync(Buffer.concat([...entries.map(([p, b]) =
   if (!ok) { console.error('FAIL: backup token reuse'); process.exit(1); }
   console.log('ok backup token can be reused in its window');
 }
+
+{
+  const u = require('../src/backup').usage();
+  if (!u || typeof u.total !== 'number' || !Array.isArray(u.groups)) { console.error('FAIL: backup usage'); process.exit(1); }
+  console.log('ok backup usage list');
+}

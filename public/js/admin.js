@@ -245,6 +245,21 @@
       } catch (e) { toast(e.message, true); }
       setTimeout(() => { dl.disabled = false; }, 4000);
     });
+    const mb = (n) => (n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : (n / 1048576).toFixed(1) + ' MB');
+    const useBox = h('div', { class: 'stack', role: 'status' });
+    const useBtn = h('button', { class: 'btn', type: 'button' }, 'What is taking space?');
+    useBtn.addEventListener('click', async () => {
+      useBtn.disabled = true; useBox.replaceChildren(h('p', { class: 'adm-hint' }, 'Counting...'));
+      try {
+        const u = await api('/admin/backup/usage');
+        const rows = u.groups.map((g) => h('li', {}, `${g.name}: ${mb(g.bytes)} (${g.files} files)`));
+        useBox.replaceChildren(
+          h('p', { class: 'adm-hint' }, `TOTAL of everything the game stores: ${mb(u.total + u.beforeRestore)}. The backup file holds ${mb(u.total)} of that (before compression). Biggest parts first:`),
+          h('ul', { class: 'adm-hint' }, ...rows),
+          h('p', { class: 'adm-hint' }, u.beforeRestore ? `Also on the server, not in backups: before-restore folder, ${mb(u.beforeRestore)}. Old restores can be removed from the server disk to free space.` : 'No before-restore folder is taking space.'));
+      } catch (e) { useBox.replaceChildren(h('p', { class: 'adm-hint adm-warn' }, e.message)); }
+      useBtn.disabled = false;
+    });
     const file = h('input', { type: 'file', accept: '.pxbackup,.gz,application/gzip', 'aria-label': 'Backup file to restore' });
     const word = h('input', { type: 'text', placeholder: 'Type RESTORE', maxlength: '10', autocomplete: 'off', 'aria-label': 'Type RESTORE to confirm' });
     const go = h('button', { class: 'btn danger', type: 'button', disabled: true }, 'Restore from this file');
@@ -275,7 +290,7 @@
     });
     return h('section', { class: 'adm-ads' }, h('h2', {}, 'Backup and restore'),
       h('p', { class: 'adm-hint' }, 'One file with all your players (accounts, coins, levels, chat), payment records, and everything you uploaded here: puzzles, pictures, adverts, pop-ups, slide and site texts. Download one every week and keep it safe (it also holds private keys, so never share it). If the game\'s disk is ever lost, put the game back online, create your admin account, and restore this file.'),
-      h('div', { class: 'card stack' }, last, h('div', { class: 'adm-actions' }, dl)),
+      h('div', { class: 'card stack' }, last, h('div', { class: 'adm-actions' }, dl, useBtn), useBox),
       h('div', { class: 'card stack' }, h('h3', {}, 'Restore a backup'),
         h('p', { class: 'adm-hint' }, `This REPLACES everything on the live game with the file's contents, then the game restarts (about a minute). What was there before is kept aside on the server in a folder called before-restore. The file can be up to ${backupInfo.maxMb} MB.`),
         file, word, h('div', { class: 'adm-actions' }, go), bar));

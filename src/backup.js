@@ -49,6 +49,24 @@ function useToken(t, userId) {
   return !!v && v.exp >= Date.now() && v.userId === userId;
 }
 
+// What is taking space: sizes grouped by top-level folder (data/... and content/...), biggest first.
+// The database is counted at its real size. before-restore is listed too: it is kept on the server but is NOT in backups.
+function usage() {
+  const { CONTENT_DIR } = require('./paths');
+  const groups = new Map();
+  const add = (name, bytes) => { const g = groups.get(name) || { name, bytes: 0, files: 0 }; g.bytes += bytes; g.files++; groups.set(name, g); };
+  for (const f of listFiles()) {
+    let size = 0; try { size = fs.statSync(f.abs).size; } catch { continue; }
+    const parts = f.rel.split('/');
+    add(parts.length > 2 ? parts[0] + '/' + parts[1] : parts[0] + '/ (loose files)', size);
+  }
+  let held = 0, heldFiles = 0;
+  const walk = (d) => { let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of ents) { const a = path.join(d, e.name); if (e.isDirectory()) walk(a); else if (e.isFile()) { try { held += fs.statSync(a).size; heldFiles++; } catch { /* gone */ } } } };
+  walk(path.join(R.DATA_DIR, 'before-restore'));
+  const list = [...groups.values()].sort((a, b) => b.bytes - a.bytes);
+  return { total: list.reduce((n, g) => n + g.bytes, 0), groups: list.slice(0, 15), beforeRestore: held, beforeRestoreFiles: heldFiles };
+}
+
 function listFiles() {
   const { CONTENT_DIR } = require('./paths');
   const out = [];
@@ -233,4 +251,4 @@ function restartSoon(res) {
   if (res.writableEnded) go(); else res.once('finish', go);
 }
 
-module.exports = { status, newToken, useToken, streamBackup, receiveRestore, restartSoon, setExit, unpack, MAX_MB };
+module.exports = { usage, status, newToken, useToken, streamBackup, receiveRestore, restartSoon, setExit, unpack, MAX_MB };

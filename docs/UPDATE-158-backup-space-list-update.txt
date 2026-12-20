@@ -1,0 +1,5 @@
+UPDATE 158 - v2.83.7 - Admin: "What is taking space?" button in Backup and restore.
+
+Shows the TOTAL size of everything the game stores, the part that goes into a backup, and the biggest folders (database, profile pictures, each content folder), plus the before-restore folder, which stays on the server but is not in backups. Use it to see what makes a backup big.
+
+FILES: src/backup.js, src/routes/admin.js, public/js/admin.js, scripts/backup-test.js, package.json, public/sw.js (cache v134)

@@ -142,6 +142,7 @@ module.exports = ({ route }) => {
   // ---------- backup and restore (one file with players, coins, and everything uploaded on the admin page) ----------
   const Backup = require('../backup');
   route('GET', '/api/admin/backup', (ctx) => { needAdmin(ctx); return Backup.status(); }, { auth: true });
+  route('GET', '/api/admin/backup/usage', (ctx) => { needAdmin(ctx); return Backup.usage(); }, { auth: true });
   route('POST', '/api/admin/backup/start', (ctx) => { needAdmin(ctx); return { url: '/api/admin/backup/file?t=' + Backup.newToken(ctx.user.id) }; }, { auth: true });
   route('GET', '/api/admin/backup/file', async (ctx) => {
     needAdmin(ctx);

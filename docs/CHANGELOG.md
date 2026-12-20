@@ -1833,3 +1833,7 @@ FILES: see docs/UPDATE-156-theme-strip-all-screens-update.txt (cache v132)
 UPDATE 157 - v2.83.6 - Backup download link reusable for 10 minutes (fixes "Forbidden").
 
 FILES: see docs/UPDATE-157-backup-download-fix-update.txt (cache v133)
+
+UPDATE 158 - v2.83.7 - Admin "What is taking space?" list with total size.
+
+FILES: see docs/UPDATE-158-backup-space-list-update.txt (cache v134)
