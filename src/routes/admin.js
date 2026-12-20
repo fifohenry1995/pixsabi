@@ -145,7 +145,7 @@ module.exports = ({ route }) => {
   route('POST', '/api/admin/backup/start', (ctx) => { needAdmin(ctx); return { url: '/api/admin/backup/file?t=' + Backup.newToken(ctx.user.id) }; }, { auth: true });
   route('GET', '/api/admin/backup/file', async (ctx) => {
     needAdmin(ctx);
-    if (!Backup.useToken(ctx.query.t, ctx.user.id)) throw new HttpError(403, 'That download link has expired. Press Download backup again.');
+    if (!Backup.useToken(ctx.query.t, ctx.user.id)) throw new HttpError(403, 'That download link has expired or belongs to another login. Press Download backup again.');
     ctx.handled = true;
     await Backup.streamBackup(ctx.res);
   }, { auth: true });

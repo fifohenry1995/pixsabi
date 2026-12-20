@@ -1829,3 +1829,7 @@ FILES: see docs/UPDATE-155-shorter-invite-and-preview-update.txt (cache v131)
 UPDATE 156 - v2.83.5 - Theme strip no longer covers text on any screen.
 
 FILES: see docs/UPDATE-156-theme-strip-all-screens-update.txt (cache v132)
+
+UPDATE 157 - v2.83.6 - Backup download link reusable for 10 minutes (fixes "Forbidden").
+
+FILES: see docs/UPDATE-157-backup-download-fix-update.txt (cache v133)

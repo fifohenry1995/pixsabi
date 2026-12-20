@@ -1,0 +1,11 @@
+UPDATE 157 - v2.83.6 - Admin "Download backup" no longer fails with "Forbidden".
+
+WHAT WAS WRONG
+The backup download link worked only once and for 60 seconds. Chrome often asks for a download link a second time, so it got "Forbidden" and saved the error as file.json.
+
+WHAT CHANGED
+- The link now works for 10 minutes and can be used more than once. It still needs the admin to be logged in.
+- Clearer message if the link really has expired.
+- Test updated.
+
+FILES: src/backup.js, src/routes/admin.js, scripts/backup-test.js, package.json, public/sw.js (cache v133)

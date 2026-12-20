@@ -66,7 +66,7 @@ const pack = (entries) => zlib.gzipSync(Buffer.concat([...entries.map(([p, b]) =
   assert.ok(/pixsabi-backup-.*\.pxbackup/.test(dl.headers.get('content-disposition')));
   const backup = Buffer.from(await dl.arrayBuffer());
   assert.ok(backup[0] === 0x1f && backup[1] === 0x8b, 'gzip file');
-  assert.strictEqual((await fetch(base() + url, { headers: { Cookie: boss.cookie } })).status, 403);   // one use only
+  assert.strictEqual((await fetch(base() + url + 'x', { headers: { Cookie: boss.cookie } })).status, 403);   // a wrong link is refused
   const raw = zlib.gunzipSync(backup);
   assert.ok(raw.includes(Buffer.from('data/pixsabi.db')) && raw.includes(Buffer.from('content/zz-marker.txt')) && raw.includes(Buffer.from('data/avatars/ada.jpg')));
   assert.ok(!raw.includes(Buffer.from('restore-upload')) && !raw.includes(Buffer.from('backup-tmp')));
@@ -118,3 +118,12 @@ const pack = (entries) => zlib.gzipSync(Buffer.concat([...entries.map(([p, b]) =
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\nAll ${passed} backup checks passed.`);
 })().catch((e) => { console.error(e); try { child.kill(); } catch {} process.exit(1); });
+
+// download link can be used again inside its window (Chrome retries)
+{
+  const B = require('../src/backup');
+  const t = B.newToken('admin');
+  const ok = B.useToken(t, 'admin') && B.useToken(t, 'admin') && !B.useToken(t, 'other') && !B.useToken('nope', 'admin');
+  if (!ok) { console.error('FAIL: backup token reuse'); process.exit(1); }
+  console.log('ok backup token can be reused in its window');
+}

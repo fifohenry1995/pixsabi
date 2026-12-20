@@ -34,17 +34,18 @@ function status() {
   return { lastAt: s.lastAt || 0, lastFiles: s.lastFiles || 0, lastRestoreAt: s.lastRestoreAt || 0, maxMb: MAX_MB };
 }
 
-// One-time download links (the browser follows a plain link, so a big file never sits in memory)
+// Short-lived download links (the browser follows a plain link, so a big file never sits in memory)
 const tokens = new Map();
 function newToken(userId) {
   for (const [t, v] of tokens) if (v.exp < Date.now()) tokens.delete(t);
   const t = crypto.randomBytes(16).toString('hex');
-  tokens.set(t, { userId, exp: Date.now() + 60_000 });
+  tokens.set(t, { userId, exp: Date.now() + 10 * 60_000 });
   return t;
 }
 function useToken(t, userId) {
+  // Usable more than once inside its window: Chrome often re-asks for a download link
+  // (retry, resume, or a download manager), and a single-use link made those fail with 403.
   const v = tokens.get(String(t || ''));
-  tokens.delete(String(t || ''));
   return !!v && v.exp >= Date.now() && v.userId === userId;
 }
 
